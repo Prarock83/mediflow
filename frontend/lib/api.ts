@@ -1,17 +1,39 @@
 const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001/api";
 
-function getAuthHeaders(token?: string): Record<string, string> {
-  const authToken =
-    token || (typeof window !== "undefined" ? localStorage.getItem("token") : null);
-  return authToken
-    ? {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${authToken}`,
-      }
-    : {
-        "Content-Type": "application/json",
-      };
+/**
+ * Returns base fetch options for all authenticated API calls.
+ * credentials: "include" sends the httpOnly session cookie automatically.
+ * The token parameter is kept for backward compatibility but is ignored —
+ * authentication is handled exclusively via the httpOnly cookie.
+ */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+function getAuthHeaders(_token?: string): Record<string, string> {
+  return { "Content-Type": "application/json" };
+}
+
+function authFetchOptions(method = "GET", body?: unknown): RequestInit {
+  const opts: RequestInit = {
+    method,
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+  };
+  if (body !== undefined) {
+    opts.body = JSON.stringify(body);
+  }
+  return opts;
+}
+
+async function apiFetch(url: string, init?: RequestInit): Promise<Response> {
+  const res = await fetch(url, init);
+  if (res.status === 401) {
+    if (typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
+      localStorage.removeItem("mediflow_user");
+      const currentPath = window.location.pathname;
+      window.location.href = `/login?next=${encodeURIComponent(currentPath)}`;
+    }
+  }
+  return res;
 }
 
 export interface DoctorUser {
@@ -40,6 +62,20 @@ export interface DoctorProfile {
   user?: DoctorUser;
 }
 
+export interface AppointmentPatientUser {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phoneNumber?: string;
+}
+
+export interface AppointmentPatient {
+  id: string;
+  userId: string;
+  user?: AppointmentPatientUser;
+}
+
 export interface Appointment {
   id: string;
   patientId: string;
@@ -50,6 +86,31 @@ export interface Appointment {
   status: "PENDING" | "CONFIRMED" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
   reason?: string;
   doctor?: DoctorProfile;
+  patient?: AppointmentPatient;
+}
+
+export interface DoctorAvailability {
+  id: string;
+  doctorId: string;
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+  slotDuration: number;
+  isAvailable: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface Consultation {
+  id: string;
+  appointmentId: string;
+  doctorId: string;
+  diagnosis: string;
+  notes?: string | null;
+  symptoms?: string | null;
+  createdAt: string;
+  updatedAt?: string;
+  appointment?: Appointment;
 }
 
 export interface NotificationItem {
@@ -100,9 +161,7 @@ export async function fetchDoctors(
   const queryString = query.toString();
   const url = `${API_BASE_URL}/doctors${queryString ? `?${queryString}` : ""}`;
 
-  const response = await fetch(url, {
-    headers: getAuthHeaders(token),
-  });
+  const response = await apiFetch(url, authFetchOptions());
 
   if (!response.ok) {
     throw new Error(`Failed to fetch doctors: ${response.status}`);
@@ -125,9 +184,7 @@ export async function fetchDoctorById(
   id: string,
   token?: string
 ): Promise<DoctorProfile> {
-  const response = await fetch(`${API_BASE_URL}/doctors/${id}`, {
-    headers: getAuthHeaders(token),
-  });
+  const response = await apiFetch(`${API_BASE_URL}/doctors/${id}`, authFetchOptions());
 
   if (!response.ok) {
     throw new Error(`Failed to fetch doctor profile: ${response.status}`);
@@ -154,11 +211,9 @@ export async function fetchDoctorSlots(
   date: string,
   token?: string
 ): Promise<DoctorSlotsResponse> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_BASE_URL}/doctors/${doctorId}/slots?date=${date}`,
-    {
-      headers: getAuthHeaders(token),
-    }
+    authFetchOptions()
   );
 
   if (!response.ok) {
@@ -190,9 +245,7 @@ export async function fetchRecommendedDoctors(
 export async function fetchPatientAppointments(
   token?: string
 ): Promise<Appointment[]> {
-  const response = await fetch(`${API_BASE_URL}/appointments/my`, {
-    headers: getAuthHeaders(token),
-  });
+  const response = await apiFetch(`${API_BASE_URL}/appointments/my`, authFetchOptions());
 
   if (!response.ok) {
     throw new ApiError(
@@ -256,9 +309,7 @@ export interface SavePatientProfilePayload {
 export async function fetchPatientProfile(
   token?: string
 ): Promise<PatientProfileData> {
-  const response = await fetch(`${API_BASE_URL}/patients/me`, {
-    headers: getAuthHeaders(token),
-  });
+  const response = await apiFetch(`${API_BASE_URL}/patients/me`, authFetchOptions());
 
   if (!response.ok) {
     throw new ApiError(`Failed to fetch patient profile: ${response.status}`, response.status);
@@ -272,11 +323,7 @@ export async function updatePatientProfile(
   payload: SavePatientProfilePayload,
   token?: string
 ): Promise<PatientProfileData> {
-  const response = await fetch(`${API_BASE_URL}/patients/me`, {
-    method: "PUT",
-    headers: getAuthHeaders(token),
-    body: JSON.stringify(payload),
-  });
+  const response = await apiFetch(`${API_BASE_URL}/patients/me`, authFetchOptions("PUT", payload));
 
   const data = await response.json().catch(() => null);
 
@@ -294,11 +341,7 @@ export async function createPatientProfile(
   payload: SavePatientProfilePayload,
   token?: string
 ): Promise<PatientProfileData> {
-  const response = await fetch(`${API_BASE_URL}/patients/profile`, {
-    method: "POST",
-    headers: getAuthHeaders(token),
-    body: JSON.stringify(payload),
-  });
+  const response = await apiFetch(`${API_BASE_URL}/patients/profile`, authFetchOptions("POST", payload));
 
   const data = await response.json().catch(() => null);
 
@@ -317,11 +360,7 @@ export async function createAppointment(
   payload: CreateAppointmentPayload,
   token?: string
 ): Promise<Appointment> {
-  const response = await fetch(`${API_BASE_URL}/appointments`, {
-    method: "POST",
-    headers: getAuthHeaders(token),
-    body: JSON.stringify(payload),
-  });
+  const response = await apiFetch(`${API_BASE_URL}/appointments`, authFetchOptions("POST", payload));
 
   const data = await response.json().catch(() => null);
 
@@ -339,9 +378,7 @@ export async function fetchNotifications(
   token?: string
 ): Promise<NotificationItem[]> {
   try {
-    const response = await fetch(`${API_BASE_URL}/notifications/my`, {
-      headers: getAuthHeaders(token),
-    });
+    const response = await apiFetch(`${API_BASE_URL}/notifications/my`, authFetchOptions());
     if (!response.ok) {
       throw new Error(`Failed to fetch notifications: ${response.status}`);
     }
@@ -356,9 +393,7 @@ export async function fetchNotifications(
 export async function fetchPatientNotifications(
   token?: string
 ): Promise<NotificationItem[]> {
-  const response = await fetch(`${API_BASE_URL}/notifications/my`, {
-    headers: getAuthHeaders(token),
-  });
+  const response = await apiFetch(`${API_BASE_URL}/notifications/my`, authFetchOptions());
 
   if (!response.ok) {
     throw new ApiError(
@@ -375,10 +410,7 @@ export async function markNotificationAsRead(
   id: string,
   token?: string
 ): Promise<NotificationItem> {
-  const response = await fetch(`${API_BASE_URL}/notifications/${id}/read`, {
-    method: "PATCH",
-    headers: getAuthHeaders(token),
-  });
+  const response = await apiFetch(`${API_BASE_URL}/notifications/${id}/read`, authFetchOptions("PATCH"));
 
   const data = await response.json().catch(() => null);
 
@@ -396,10 +428,7 @@ export async function deleteNotification(
   id: string,
   token?: string
 ): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/notifications/${id}`, {
-    method: "DELETE",
-    headers: getAuthHeaders(token),
-  });
+  const response = await apiFetch(`${API_BASE_URL}/notifications/${id}`, authFetchOptions("DELETE"));
 
   const data = await response.json().catch(() => null);
 
@@ -451,9 +480,7 @@ export interface MedicalRecord {
 export async function fetchPatientMedicalRecords(
   token?: string
 ): Promise<MedicalRecord[]> {
-  const response = await fetch(`${API_BASE_URL}/medical-records/my`, {
-    headers: getAuthHeaders(token),
-  });
+  const response = await apiFetch(`${API_BASE_URL}/medical-records/my`, authFetchOptions());
 
   if (!response.ok) {
     throw new ApiError(
@@ -470,9 +497,7 @@ export async function fetchPatientMedicalRecordById(
   id: string,
   token?: string
 ): Promise<MedicalRecord> {
-  const response = await fetch(`${API_BASE_URL}/medical-records/${id}`, {
-    headers: getAuthHeaders(token),
-  });
+  const response = await apiFetch(`${API_BASE_URL}/medical-records/${id}`, authFetchOptions());
 
   if (!response.ok) {
     throw new ApiError(
@@ -532,9 +557,7 @@ export interface Prescription {
 export async function fetchPatientPrescriptions(
   token?: string
 ): Promise<Prescription[]> {
-  const response = await fetch(`${API_BASE_URL}/prescriptions/my`, {
-    headers: getAuthHeaders(token),
-  });
+  const response = await apiFetch(`${API_BASE_URL}/prescriptions/my`, authFetchOptions());
 
   if (!response.ok) {
     throw new ApiError(
@@ -551,9 +574,7 @@ export async function fetchPatientPrescriptionById(
   id: string,
   token?: string
 ): Promise<Prescription> {
-  const response = await fetch(`${API_BASE_URL}/prescriptions/${id}`, {
-    headers: getAuthHeaders(token),
-  });
+  const response = await apiFetch(`${API_BASE_URL}/prescriptions/${id}`, authFetchOptions());
 
   if (!response.ok) {
     throw new ApiError(
@@ -564,6 +585,114 @@ export async function fetchPatientPrescriptionById(
 
   const data = await response.json();
   return data.data;
+}
+
+export async function fetchDoctorMe(
+  token?: string
+): Promise<DoctorProfile> {
+  const response = await apiFetch(`${API_BASE_URL}/doctors/me`, authFetchOptions());
+
+  if (!response.ok) {
+    throw new ApiError(
+      `Failed to fetch doctor profile: ${response.status}`,
+      response.status
+    );
+  }
+
+  const data = await response.json();
+  return data.data;
+}
+
+export async function fetchDoctorAppointments(
+  queryParams: { status?: string; date?: string } = {},
+  token?: string
+): Promise<Appointment[]> {
+  const query = new URLSearchParams();
+  if (queryParams.status) query.set("status", queryParams.status);
+  if (queryParams.date) query.set("date", queryParams.date);
+
+  const queryString = query.toString();
+  const url = `${API_BASE_URL}/doctors/appointments${queryString ? `?${queryString}` : ""}`;
+
+  const response = await apiFetch(url, authFetchOptions());
+
+  if (!response.ok) {
+    throw new ApiError(
+      `Failed to fetch doctor appointments: ${response.status}`,
+      response.status
+    );
+  }
+
+  const data = await response.json();
+  return data.data || [];
+}
+
+export async function fetchDoctorAppointmentById(
+  id: string,
+  token?: string
+): Promise<Appointment> {
+  const response = await apiFetch(`${API_BASE_URL}/doctors/appointments/${id}`, authFetchOptions());
+
+  if (!response.ok) {
+    throw new ApiError(
+      `Failed to fetch doctor appointment: ${response.status}`,
+      response.status
+    );
+  }
+
+  const data = await response.json();
+  return data.data;
+}
+
+export async function updateDoctorAppointmentStatus(
+  id: string,
+  status: "PENDING" | "CONFIRMED" | "COMPLETED" | "CANCELLED" | "NO_SHOW",
+  token?: string
+): Promise<Appointment> {
+  const response = await apiFetch(`${API_BASE_URL}/doctors/appointments/${id}/status`, authFetchOptions("PATCH", { status }));
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new ApiError(
+      data?.message || `Failed to update appointment status: ${response.status}`,
+      response.status
+    );
+  }
+
+  return data.data;
+}
+
+export async function fetchDoctorConsultations(
+  token?: string
+): Promise<Consultation[]> {
+  const response = await apiFetch(`${API_BASE_URL}/consultations/my`, authFetchOptions());
+
+  if (!response.ok) {
+    throw new ApiError(
+      `Failed to fetch doctor consultations: ${response.status}`,
+      response.status
+    );
+  }
+
+  const data = await response.json();
+  return data.data || [];
+}
+
+export async function fetchDoctorAvailabilities(
+  token?: string
+): Promise<DoctorAvailability[]> {
+  const response = await apiFetch(`${API_BASE_URL}/doctors/availability`, authFetchOptions());
+
+  if (!response.ok) {
+    throw new ApiError(
+      `Failed to fetch doctor availabilities: ${response.status}`,
+      response.status
+    );
+  }
+
+  const data = await response.json();
+  return data.data || [];
 }
 
 

@@ -1,7 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { Appointment } from "@/lib/api";
+import { formatDoctorName, formatTimeRange } from "@/lib/format";
 
 interface UpcomingAppointmentCardProps {
   appointment?: Appointment | null;
@@ -14,6 +16,8 @@ export default function UpcomingAppointmentCard({
   isLoading = false,
   error = null,
 }: UpcomingAppointmentCardProps) {
+  const [imageError, setImageError] = useState(false);
+
   // Status mapping helper
   const getStatusBadge = (status?: string) => {
     switch (status) {
@@ -92,17 +96,62 @@ export default function UpcomingAppointmentCard({
     );
   }
 
-  // Fallback presentation data matching Stitch design if no active backend appointment
-  const doctorName = appointment?.doctor?.user
-    ? `Dr. ${appointment.doctor.user.firstName} ${appointment.doctor.user.lastName}, MD`
-    : "Dr. Sarah Wilson, MD";
+  // Meaningful empty state when no upcoming appointment is scheduled
+  if (!appointment) {
+    return (
+      <section className="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200/80 shadow-sm text-center flex flex-col items-center justify-center">
+        <div className="w-14 h-14 rounded-2xl bg-teal-50 border border-teal-200/60 text-teal-700 flex items-center justify-center mb-3 shadow-sm">
+          <span className="material-symbols-outlined text-[28px]">calendar_today</span>
+        </div>
+        <h3 className="text-lg font-bold text-slate-900 font-headline-sm">
+          No Upcoming Appointments
+        </h3>
+        <p className="text-sm text-slate-500 max-w-sm mt-1 mb-5">
+          You don&apos;t have any scheduled appointments at this time. Book a visit with one of our certified specialists today.
+        </p>
+        <Link
+          href="/doctors"
+          className="inline-flex items-center gap-2 px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white font-label-md text-label-md rounded-xl shadow-sm transition-all"
+        >
+          <span className="material-symbols-outlined text-[18px]">person_search</span>
+          <span>Book an Appointment</span>
+        </Link>
+      </section>
+    );
+  }
+
+  const doctorUser = appointment.doctor?.user;
+  const doctorName = formatDoctorName(
+    doctorUser?.firstName,
+    doctorUser?.lastName,
+    true
+  );
+
   const doctorSpecialization =
-    appointment?.doctor?.specialization?.name || "Cardiologist · Cardiology & Heart Health";
-  const statusBadge = getStatusBadge(appointment?.status || "CONFIRMED");
-  const appointmentReason = appointment?.reason || "Routine cardiovascular evaluation, resting ECG analysis & blood pressure review.";
+    appointment.doctor?.specialization?.name || "General Medicine & Healthcare";
+
+  const statusBadge = getStatusBadge(appointment.status);
+  const appointmentReason =
+    appointment.reason || "Scheduled consultation & medical evaluation.";
+
+  const formattedDate = (() => {
+    try {
+      const d = new Date(appointment.appointmentDate);
+      return d.toLocaleDateString("en-US", {
+        weekday: "long",
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      });
+    } catch {
+      return appointment.appointmentDate;
+    }
+  })();
+
+  const timeRange = formatTimeRange(appointment.startTime, appointment.endTime);
 
   return (
-    <section className="bg-white rounded-2xl p-space-lg border border-slate-200/80 shadow-sm relative overflow-hidden">
+    <section className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm relative overflow-hidden">
       {/* Card Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-space-md gap-space-xs border-b border-slate-100">
         <div className="flex items-center gap-space-sm">
@@ -120,18 +169,22 @@ export default function UpcomingAppointmentCard({
 
       {/* Doctor Info */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center gap-space-md pt-space-md pb-space-md">
-        <img
-          className="w-16 h-16 rounded-2xl object-cover shadow-sm ring-1 ring-slate-200"
-          alt="Doctor portrait"
-          src="https://lh3.googleusercontent.com/aida-public/AB6AXuDGmNpZQ3XafVRsRPrW5PprGsvpBDXNU04yLlanE-wixC_NGCqHX33fHgLWMmIklDJy4YXZleZgYNTWY7z6DPjls0kEIbblLfZqerNnb1TFXWxgCpjnpVWzWVAeY3u5QDWEaXfzBmOmvkTKgSBhsGj4Brd9-6KugNDgRkWVOtvRwaf9UV-O-aXvwEnOsK9gxZwP1UWDPEq735ebKmivPLMAdh0IdL_JTAK93WePGgW1r5DhNJKhcHoYBw"
-        />
+        {imageError ? (
+          <div className="w-16 h-16 rounded-2xl bg-teal-50 border border-teal-200/80 text-teal-700 flex items-center justify-center font-bold text-lg shadow-sm shrink-0">
+            <span className="material-symbols-outlined text-[32px]">person</span>
+          </div>
+        ) : (
+          <div className="w-16 h-16 rounded-2xl bg-teal-50 border border-teal-200/80 text-teal-700 flex items-center justify-center font-bold text-lg shadow-sm shrink-0">
+            <span className="material-symbols-outlined text-[32px]">person</span>
+          </div>
+        )}
         <div className="flex flex-col">
           <div className="flex items-center gap-space-xs">
             <h2 className="font-headline-md text-headline-md text-slate-900 font-bold">
               {doctorName}
             </h2>
             <span
-              className="material-symbols-outlined text-teal-600 text-[18px]"
+              className="material-symbols-outlined text-teal-600 text-[18px] shrink-0"
               title="Verified Specialist"
             >
               verified
@@ -152,7 +205,7 @@ export default function UpcomingAppointmentCard({
           <div className="flex flex-col">
             <span className="font-label-sm text-label-sm text-slate-500">Date</span>
             <span className="font-label-md text-label-md text-slate-900 font-semibold">
-              Thursday, Oct 8, 2025
+              {formattedDate}
             </span>
           </div>
         </div>
@@ -163,7 +216,7 @@ export default function UpcomingAppointmentCard({
           <div className="flex flex-col">
             <span className="font-label-sm text-label-sm text-slate-500">Time & Duration</span>
             <span className="font-label-md text-label-md text-slate-900 font-semibold">
-              10:30 AM (45 min)
+              {timeRange}
             </span>
           </div>
         </div>
@@ -174,7 +227,7 @@ export default function UpcomingAppointmentCard({
           <div className="flex flex-col">
             <span className="font-label-sm text-label-sm text-slate-500">Location</span>
             <span className="font-label-md text-label-md text-slate-900 font-semibold">
-              St. Jude Medical Center, Room 402, Building B
+              MediFlow Clinic · Room 204
             </span>
           </div>
         </div>
@@ -191,18 +244,18 @@ export default function UpcomingAppointmentCard({
       </div>
 
       {/* Footer Action Buttons */}
-      <div className="flex flex-wrap items-center justify-between gap-space-sm pt-space-xs">
-        <div className="flex items-center gap-space-sm flex-wrap">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-space-xs">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-space-sm">
           <Link
             href="/appointments"
-            className="inline-flex items-center gap-space-xs px-space-md py-2 bg-teal-600 hover:bg-teal-700 text-white font-label-md text-label-md rounded-xl transition-all shadow-sm"
+            className="inline-flex items-center justify-center gap-space-xs px-space-md py-2 bg-teal-600 hover:bg-teal-700 text-white font-label-md text-label-md rounded-xl transition-all shadow-sm"
           >
             <span>View Appointment Details</span>
             <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
           </Link>
           <button
             type="button"
-            className="inline-flex items-center gap-space-xs px-space-md py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/80 font-label-md text-label-md rounded-xl transition-all shadow-sm"
+            className="inline-flex items-center justify-center gap-space-xs px-space-md py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/80 font-label-md text-label-md rounded-xl transition-all shadow-sm"
           >
             <span className="material-symbols-outlined text-[16px] text-slate-600">
               edit_calendar
@@ -212,7 +265,7 @@ export default function UpcomingAppointmentCard({
         </div>
         <Link
           href="/appointments"
-          className="font-label-md text-label-md text-slate-600 hover:text-rose-600 transition-colors px-2 py-1"
+          className="font-label-md text-label-md text-slate-600 hover:text-rose-600 transition-colors px-2 py-1 text-center sm:text-right"
         >
           Reschedule
         </Link>

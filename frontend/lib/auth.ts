@@ -8,17 +8,37 @@ export interface PatientUser {
   avatarUrl?: string;
 }
 
-export const DEFAULT_PATIENT_USER: PatientUser = {
-  id: "pat-default-uuid",
-  firstName: "Elena",
-  lastName: "Vance",
-  email: "elena.vance@mediflow.com",
-  role: "PATIENT",
-  patientIdNumber: "MV-8921",
-  avatarUrl:
-    "https://lh3.googleusercontent.com/aida/AEtjO1UAtIlDnycYScxbzSZCB7fWFrxhpOReucoJ_NUX7optBSoG1Qqt51kE4T3vGdADMzFPrkzjJggVPYx87t4youIJh4lThRoQw3a3a6FUUQqiLEpz5JG9ANHnpS6tKOzct_DfNoralMdibuGknXoM0OL3Gxj56FdsxJPPINg3QsBvDFhxJ02GMv_b_FL36GyDBDHYOOQpkO_ZZ4M3_Nk869A3lgR6ARaHtogxidmbqKJ3aFP1MR4MKw29eyjt",
-};
-
 export function getAuthenticatedUser(): PatientUser {
-  return DEFAULT_PATIENT_USER;
+  if (typeof window !== "undefined") {
+    try {
+      const stored = localStorage.getItem("mediflow_user");
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        const nameParts = (parsed.name || "").trim().split(/\s+/);
+        const firstName = nameParts[0] || "Elena";
+        const lastName = nameParts.slice(1).join(" ") || "Vance";
+        return {
+          id: parsed.id || "pat-default-uuid",
+          firstName,
+          lastName,
+          email: parsed.email || "elena.vance@mediflow.com",
+          role: parsed.role || "PATIENT",
+          patientIdNumber: parsed.id
+            ? `MV-${parsed.id.replace(/-/g, "").slice(0, 4).toUpperCase()}`
+            : "MV-8921",
+        };
+      }
+    } catch {
+      // Fallback
+    }
+  }
+
+  return {
+    id: "pat-default-uuid",
+    firstName: "Elena",
+    lastName: "Vance",
+    email: "elena.vance@mediflow.com",
+    role: "PATIENT",
+    patientIdNumber: "MV-8921",
+  };
 }

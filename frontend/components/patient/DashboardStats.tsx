@@ -16,12 +16,12 @@ interface DashboardStatsProps {
 
 export default function DashboardStats({
   stats = {
-    upcomingAppointmentsCount: 1,
-    nextAppointmentText: "Next on Thu, Oct 8",
-    medicalRecordsCount: 14,
-    recordsUpdatedText: "2 updated this month",
-    activePrescriptionsCount: 3,
-    unreadNotificationsCount: 2,
+    upcomingAppointmentsCount: 0,
+    nextAppointmentText: "No upcoming appointment",
+    medicalRecordsCount: 0,
+    recordsUpdatedText: "No records yet",
+    activePrescriptionsCount: 0,
+    unreadNotificationsCount: 0,
   },
   isLoading = false,
 }: DashboardStatsProps) {
@@ -31,14 +31,14 @@ export default function DashboardStats({
         {[1, 2, 3, 4].map((i) => (
           <div
             key={i}
-            className="bg-white rounded-2xl p-space-md flex items-start justify-between border border-slate-200/80 shadow-sm animate-pulse"
+            className="bg-white rounded-2xl p-5 flex items-start justify-between border border-slate-200/80 shadow-sm animate-pulse min-h-[124px]"
           >
-            <div className="flex flex-col gap-2 w-full">
-              <div className="h-3 bg-slate-200 rounded w-24" />
+            <div className="flex flex-col gap-2.5 flex-1 min-w-0 pr-3">
+              <div className="h-3.5 bg-slate-200 rounded w-28" />
               <div className="h-7 bg-slate-200 rounded w-12" />
-              <div className="h-3 bg-slate-200 rounded w-32" />
+              <div className="h-3.5 bg-slate-200 rounded w-36" />
             </div>
-            <div className="w-11 h-11 rounded-xl bg-slate-100 flex-shrink-0" />
+            <div className="w-12 h-12 rounded-xl bg-slate-100 shrink-0" />
           </div>
         ))}
       </section>
@@ -46,77 +46,77 @@ export default function DashboardStats({
   }
 
   return (
-    <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-md">
+    <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
       {/* 1. Upcoming Appointments */}
-      <div className="bg-white rounded-2xl p-space-md flex items-start justify-between border border-slate-200/80 shadow-sm hover:translate-y-[-2px] transition-transform duration-200">
-        <div className="flex flex-col">
-          <span className="font-label-sm text-label-sm text-slate-500 uppercase tracking-wider font-semibold">
+      <div className="bg-white rounded-2xl p-4 sm:p-5 flex items-start justify-between border border-slate-200/80 shadow-sm hover:translate-y-[-2px] transition-all duration-200 min-h-[120px]">
+        <div className="flex flex-col flex-1 min-w-0 pr-2 sm:pr-3">
+          <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 leading-tight">
             Upcoming Appointments
           </span>
           <span className="font-data-metric text-data-metric text-slate-900 mt-1">
             {stats.upcomingAppointmentsCount}
           </span>
-          <span className="font-body-sm text-body-sm text-teal-700 font-medium mt-0.5 flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-teal-500 inline-block" />
-            {stats.nextAppointmentText || "No upcoming appointment"}
+          <span className="font-body-sm text-body-sm text-teal-700 font-medium mt-1 flex items-center gap-1.5 min-w-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-teal-500 inline-block shrink-0" />
+            <span className="truncate">{stats.nextAppointmentText || "No upcoming appointment"}</span>
           </span>
         </div>
-        <div className="w-11 h-11 rounded-xl bg-teal-50 border border-teal-200/60 flex items-center justify-center text-teal-700 shadow-sm">
-          <span className="material-symbols-outlined text-[22px]">event_upcoming</span>
+        <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-teal-50 border border-teal-200/60 flex items-center justify-center text-teal-700 shadow-sm shrink-0">
+          <span className="material-symbols-outlined text-[22px] sm:text-[24px]">event_upcoming</span>
         </div>
       </div>
 
       {/* 2. Medical Records */}
-      <div className="bg-white rounded-2xl p-space-md flex items-start justify-between border border-slate-200/80 shadow-sm hover:translate-y-[-2px] transition-transform duration-200">
-        <div className="flex flex-col">
-          <span className="font-label-sm text-label-sm text-slate-500 uppercase tracking-wider font-semibold">
+      <div className="bg-white rounded-2xl p-4 sm:p-5 flex items-start justify-between border border-slate-200/80 shadow-sm hover:translate-y-[-2px] transition-all duration-200 min-h-[120px]">
+        <div className="flex flex-col flex-1 min-w-0 pr-2 sm:pr-3">
+          <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 leading-tight">
             Medical Records
           </span>
           <span className="font-data-metric text-data-metric text-slate-900 mt-1">
             {stats.medicalRecordsCount}
           </span>
-          <span className="font-body-sm text-body-sm text-slate-600 mt-0.5">
+          <span className="font-body-sm text-body-sm text-slate-600 mt-1 truncate">
             {stats.recordsUpdatedText || "Records updated in portal"}
           </span>
         </div>
-        <div className="w-11 h-11 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-center text-slate-700 shadow-sm">
-          <span className="material-symbols-outlined text-[22px]">folder_shared</span>
+        <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-center text-slate-700 shadow-sm shrink-0">
+          <span className="material-symbols-outlined text-[22px] sm:text-[24px]">folder_shared</span>
         </div>
       </div>
 
       {/* 3. Active Prescriptions */}
-      <div className="bg-white rounded-2xl p-space-md flex items-start justify-between border border-slate-200/80 shadow-sm hover:translate-y-[-2px] transition-transform duration-200">
-        <div className="flex flex-col">
-          <span className="font-label-sm text-label-sm text-slate-500 uppercase tracking-wider font-semibold">
+      <div className="bg-white rounded-2xl p-4 sm:p-5 flex items-start justify-between border border-slate-200/80 shadow-sm hover:translate-y-[-2px] transition-all duration-200 min-h-[120px]">
+        <div className="flex flex-col flex-1 min-w-0 pr-2 sm:pr-3">
+          <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 leading-tight">
             Active Prescriptions
           </span>
           <span className="font-data-metric text-data-metric text-slate-900 mt-1">
             {stats.activePrescriptionsCount}
           </span>
-          <span className="font-body-sm text-body-sm text-sky-700 mt-0.5 font-medium">
+          <span className="font-body-sm text-body-sm text-sky-700 mt-1 font-medium truncate">
             Available in portal
           </span>
         </div>
-        <div className="w-11 h-11 rounded-xl bg-sky-50 border border-sky-200/60 flex items-center justify-center text-sky-700 shadow-sm">
-          <span className="material-symbols-outlined text-[22px]">prescriptions</span>
+        <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-sky-50 border border-sky-200/60 flex items-center justify-center text-sky-700 shadow-sm shrink-0">
+          <span className="material-symbols-outlined text-[22px] sm:text-[24px]">prescriptions</span>
         </div>
       </div>
 
       {/* 4. Notifications */}
-      <div className="bg-white rounded-2xl p-space-md flex items-start justify-between border border-slate-200/80 shadow-sm hover:translate-y-[-2px] transition-transform duration-200">
-        <div className="flex flex-col">
-          <span className="font-label-sm text-label-sm text-slate-500 uppercase tracking-wider font-semibold">
+      <div className="bg-white rounded-2xl p-4 sm:p-5 flex items-start justify-between border border-slate-200/80 shadow-sm hover:translate-y-[-2px] transition-all duration-200 min-h-[120px]">
+        <div className="flex flex-col flex-1 min-w-0 pr-2 sm:pr-3">
+          <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 leading-tight">
             Notifications
           </span>
           <span className="font-data-metric text-data-metric text-slate-900 mt-1">
             {stats.unreadNotificationsCount}
           </span>
-          <span className="font-body-sm text-body-sm text-slate-600 mt-0.5">
+          <span className="font-body-sm text-body-sm text-slate-600 mt-1 truncate">
             Unread updates
           </span>
         </div>
-        <div className="w-11 h-11 rounded-xl bg-indigo-50 border border-indigo-200/60 flex items-center justify-center text-indigo-700 shadow-sm">
-          <span className="material-symbols-outlined text-[22px]">notifications_active</span>
+        <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-indigo-50 border border-indigo-200/60 flex items-center justify-center text-indigo-700 shadow-sm shrink-0">
+          <span className="material-symbols-outlined text-[22px] sm:text-[24px]">notifications_active</span>
         </div>
       </div>
     </section>

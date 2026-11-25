@@ -17,7 +17,10 @@ declare global {
 }
 
 /**
- * Express middleware to authenticate requests via JWT Bearer token in the Authorization header.
+ * Express middleware to authenticate requests via JWT.
+ * Accepts token from:
+ *  1. httpOnly cookie named "token" (preferred, set by login endpoint)
+ *  2. Authorization: Bearer <token> header (backward-compatible)
  * Attaches the authenticated user (id and role) to `req.user`.
  */
 export const requireAuth = (
@@ -25,26 +28,31 @@ export const requireAuth = (
   res: Response,
   next: NextFunction
 ): void => {
-  const authHeader = req.headers.authorization;
+  // 1. Try httpOnly cookie first
+  let token: string | undefined = req.cookies?.token;
 
-  if (!authHeader) {
+  // 2. Fall back to Authorization header
+  const authHeader = req.headers?.authorization;
+  if (!token && authHeader) {
+    const parts = authHeader.split(" ");
+    if (parts.length === 2 && parts[0] === "Bearer" && parts[1].trim()) {
+      token = parts[1].trim();
+    } else {
+      res.status(401).json({
+        status: "error",
+        message: "Invalid authorization format. Expected 'Bearer <token>'",
+      });
+      return;
+    }
+  }
+
+  if (!token) {
     res.status(401).json({
       status: "error",
       message: "Authorization header is missing",
     });
     return;
   }
-
-  const parts = authHeader.split(" ");
-  if (parts.length !== 2 || parts[0] !== "Bearer" || !parts[1].trim()) {
-    res.status(401).json({
-      status: "error",
-      message: "Invalid authorization format. Expected 'Bearer <token>'",
-    });
-    return;
-  }
-
-  const token = parts[1].trim();
 
   let decoded: unknown;
   try {

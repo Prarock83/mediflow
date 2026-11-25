@@ -7,10 +7,10 @@ export default function DashboardHeader() {
   const user = getAuthenticatedUser();
 
   return (
-    <section className="bg-white rounded-2xl p-space-lg flex flex-col md:flex-row md:items-center justify-between gap-space-md border border-slate-200/80 shadow-sm relative overflow-hidden">
+    <section className="bg-white rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 border border-slate-200/80 shadow-sm relative overflow-hidden">
       <div className="flex flex-col">
-        <div className="flex items-center gap-space-xs">
-          <h1 className="font-headline-lg text-headline-lg text-slate-900 tracking-tight">
+        <div className="flex items-center gap-2">
+          <h1 className="text-2xl sm:text-3xl font-bold font-headline-lg text-slate-900 tracking-tight">
             Good morning, {user.firstName}
           </h1>
           <span className="inline-block text-xl">✨</span>
@@ -19,21 +19,23 @@ export default function DashboardHeader() {
           Here&apos;s what&apos;s happening with your healthcare today.
         </p>
       </div>
-      <div className="flex items-center gap-space-sm flex-wrap">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 w-full md:w-auto shrink-0">
         <Link
           href="/appointments"
-          className="inline-flex items-center gap-space-xs px-space-md py-2.5 text-slate-700 bg-white hover:bg-slate-50 font-label-md text-label-md rounded-xl border border-slate-200/80 transition-all shadow-sm"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-slate-700 bg-white hover:bg-slate-50 font-label-md text-label-md rounded-xl border border-slate-200/80 transition-all shadow-sm"
         >
-          <span className="material-symbols-outlined text-[18px] text-teal-700">
+          <span className="material-symbols-outlined text-[18px] text-teal-700 shrink-0 w-5 h-5 flex items-center justify-center">
             calendar_today
           </span>
           <span>View Appointments</span>
         </Link>
         <Link
           href="/doctors"
-          className="inline-flex items-center gap-space-xs px-space-md py-2.5 text-white bg-teal-600 hover:bg-teal-700 font-label-md text-label-md rounded-xl shadow-sm transition-all"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-white bg-teal-600 hover:bg-teal-700 font-label-md text-label-md rounded-xl shadow-sm transition-all"
         >
-          <span className="material-symbols-outlined text-[18px]">person_search</span>
+          <span className="material-symbols-outlined text-[18px] shrink-0 w-5 h-5 flex items-center justify-center">
+            person_search
+          </span>
           <span>Find a Doctor</span>
         </Link>
       </div>

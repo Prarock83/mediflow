@@ -3,9 +3,30 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { DoctorProfile, fetchRecommendedDoctors } from "@/lib/api";
+import { formatDoctorName } from "@/lib/format";
 
 interface RecommendedDoctorsProps {
   initialDoctors?: DoctorProfile[];
+}
+
+function DoctorAvatar({ src, name }: { src?: string; name: string }) {
+  const [hasError, setHasError] = useState(false);
+  if (hasError || !src) {
+    const initials = name.replace(/^Dr\.\s*/, "").slice(0, 2).toUpperCase();
+    return (
+      <div className="w-11 h-11 rounded-full bg-teal-100 border border-teal-200 text-teal-800 flex items-center justify-center font-bold text-xs shrink-0 ring-1 ring-slate-200">
+        {initials}
+      </div>
+    );
+  }
+  return (
+    <img
+      className="w-11 h-11 rounded-full object-cover shrink-0 ring-1 ring-slate-200"
+      alt={name}
+      src={src}
+      onError={() => setHasError(true)}
+    />
+  );
 }
 
 export default function RecommendedDoctors({
@@ -37,7 +58,7 @@ export default function RecommendedDoctors({
     return () => {
       isMounted = false;
     };
-  }, [initialDoctors]);
+  }, [initialDoctors.length]);
 
   // Static fallback presentation list matching Stitch visual design if API has 0 records
   const fallbackList = [
@@ -74,7 +95,9 @@ export default function RecommendedDoctors({
     doctors.length > 0
       ? doctors.map((doc, idx) => ({
           id: doc.id,
-          name: doc.user ? `Dr. ${doc.user.firstName} ${doc.user.lastName}, MD` : `Doctor #${doc.id}`,
+          name: doc.user
+            ? formatDoctorName(doc.user.firstName, doc.user.lastName, true)
+            : `Doctor #${doc.id}`,
           specialization: doc.specialization?.name || "Specialist",
           experienceYears: doc.experienceYears || 0,
           consultationFee: doc.consultationFee || 0,
@@ -139,11 +162,7 @@ export default function RecommendedDoctors({
             >
               <div className="flex items-center justify-between gap-space-sm">
                 <div className="flex items-center gap-space-sm min-w-0">
-                  <img
-                    className="w-11 h-11 rounded-full object-cover flex-shrink-0 ring-1 ring-slate-200"
-                    alt={doc.name}
-                    src={doc.avatarUrl}
-                  />
+                  <DoctorAvatar src={doc.avatarUrl} name={doc.name} />
                   <div className="flex flex-col min-w-0">
                     <span className="font-label-md text-label-md text-slate-900 font-semibold truncate">
                       {doc.name}
