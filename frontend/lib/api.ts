@@ -552,6 +552,8 @@ export interface Prescription {
   updatedAt?: string;
   items: PrescriptionItem[];
   doctor?: PrescriptionDoctor;
+  patient?: AppointmentPatient;
+  consultation?: Consultation;
 }
 
 export async function fetchPatientPrescriptions(
@@ -694,6 +696,570 @@ export async function fetchDoctorAvailabilities(
   const data = await response.json();
   return data.data || [];
 }
+
+export interface UpdateDoctorProfilePayload {
+  licenseNumber?: string;
+  specializationId?: string;
+  experienceYears?: number;
+  bio?: string;
+  consultationFee?: number;
+}
+
+export async function updateDoctorProfile(
+  payload: UpdateDoctorProfilePayload
+): Promise<DoctorProfile> {
+  const response = await apiFetch(
+    `${API_BASE_URL}/doctors/me`,
+    authFetchOptions("PUT", payload)
+  );
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(
+      data?.message || `Failed to update doctor profile: ${response.status}`,
+      response.status
+    );
+  }
+  return data.data;
+}
+
+export interface CreateDoctorAvailabilityPayload {
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+  slotDuration?: number;
+  isAvailable?: boolean;
+}
+
+export async function createDoctorAvailability(
+  payload: CreateDoctorAvailabilityPayload
+): Promise<DoctorAvailability> {
+  const response = await apiFetch(
+    `${API_BASE_URL}/doctors/availability`,
+    authFetchOptions("POST", payload)
+  );
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(
+      data?.message || `Failed to create availability: ${response.status}`,
+      response.status
+    );
+  }
+  return data.data;
+}
+
+export async function updateDoctorAvailability(
+  id: string,
+  payload: Partial<CreateDoctorAvailabilityPayload>
+): Promise<DoctorAvailability> {
+  const response = await apiFetch(
+    `${API_BASE_URL}/doctors/availability/${id}`,
+    authFetchOptions("PUT", payload)
+  );
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(
+      data?.message || `Failed to update availability: ${response.status}`,
+      response.status
+    );
+  }
+  return data.data;
+}
+
+export async function deleteDoctorAvailability(id: string): Promise<void> {
+  const response = await apiFetch(
+    `${API_BASE_URL}/doctors/availability/${id}`,
+    authFetchOptions("DELETE")
+  );
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(
+      data?.message || `Failed to delete availability: ${response.status}`,
+      response.status
+    );
+  }
+}
+
+export interface CreateConsultationPayload {
+  appointmentId: string;
+  diagnosis: string;
+  notes?: string;
+  symptoms?: string;
+}
+
+export async function createConsultation(
+  payload: CreateConsultationPayload
+): Promise<Consultation> {
+  const response = await apiFetch(
+    `${API_BASE_URL}/consultations`,
+    authFetchOptions("POST", payload)
+  );
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(
+      data?.message || `Failed to create consultation: ${response.status}`,
+      response.status
+    );
+  }
+  return data.data;
+}
+
+export async function fetchConsultationById(id: string): Promise<Consultation> {
+  const response = await apiFetch(
+    `${API_BASE_URL}/consultations/${id}`,
+    authFetchOptions()
+  );
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(
+      data?.message || `Failed to fetch consultation: ${response.status}`,
+      response.status
+    );
+  }
+  return data.data;
+}
+
+export interface CreatePrescriptionPayload {
+  consultationId: string;
+  instructions?: string;
+  items: Array<{
+    medicationName: string;
+    dosage: string;
+    frequency: string;
+    duration: string;
+  }>;
+}
+
+export async function createPrescription(
+  payload: CreatePrescriptionPayload
+): Promise<Prescription> {
+  const response = await apiFetch(
+    `${API_BASE_URL}/prescriptions`,
+    authFetchOptions("POST", payload)
+  );
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(
+      data?.message || `Failed to create prescription: ${response.status}`,
+      response.status
+    );
+  }
+  return data.data;
+}
+
+export interface CreateMedicalRecordPayload {
+  appointmentId?: string;
+  patientId?: string;
+  title: string;
+  description?: string;
+  recordDate?: string;
+}
+
+export async function createMedicalRecord(
+  payload: CreateMedicalRecordPayload
+): Promise<MedicalRecord> {
+  const response = await apiFetch(
+    `${API_BASE_URL}/medical-records`,
+    authFetchOptions("POST", payload)
+  );
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(
+      data?.message || `Failed to create medical record: ${response.status}`,
+      response.status
+    );
+  }
+  return data.data;
+}
+
+export async function updateMedicalRecord(
+  id: string,
+  payload: { title?: string; description?: string; recordDate?: string }
+): Promise<MedicalRecord> {
+  const response = await apiFetch(
+    `${API_BASE_URL}/medical-records/${id}`,
+    authFetchOptions("PUT", payload)
+  );
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(
+      data?.message || `Failed to update medical record: ${response.status}`,
+      response.status
+    );
+  }
+  return data.data;
+}
+
+// ==========================================
+// ADMIN APIs
+// ==========================================
+
+export interface AdminPagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface AdminPaginatedResponse<T> {
+  status: string;
+  data: T[];
+  pagination: AdminPagination;
+}
+
+export interface AdminUser {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  role: "PATIENT" | "DOCTOR" | "ADMIN";
+  phoneNumber?: string | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  patient?: {
+    id: string;
+    dateOfBirth?: string | null;
+    gender?: string | null;
+    bloodGroup?: string | null;
+  } | null;
+  doctor?: {
+    id: string;
+    licenseNumber: string;
+    experienceYears: number;
+    consultationFee: number;
+    specialization?: { id: string; name: string } | null;
+  } | null;
+}
+
+export interface AdminDoctor {
+  id: string;
+  userId: string;
+  licenseNumber: string;
+  specializationId: string;
+  experienceYears: number;
+  bio?: string | null;
+  consultationFee: number;
+  createdAt: string;
+  updatedAt: string;
+  user?: {
+    id: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+    phoneNumber?: string | null;
+    isActive: boolean;
+    role: string;
+  };
+  specialization?: {
+    id: string;
+    name: string;
+    description?: string | null;
+  };
+}
+
+export interface AdminPatient {
+  id: string;
+  userId: string;
+  dateOfBirth?: string | null;
+  gender?: string | null;
+  bloodGroup?: string | null;
+  address?: string | null;
+  emergencyContact?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  user?: {
+    id: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+    phoneNumber?: string | null;
+    isActive: boolean;
+    role: string;
+  };
+}
+
+export interface AuditLogItem {
+  id: string;
+  userId?: string | null;
+  action: string;
+  entity: string;
+  entityId?: string | null;
+  details?: string | null;
+  ipAddress?: string | null;
+  createdAt: string;
+  user?: {
+    id: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+    role: string;
+    isActive: boolean;
+  } | null;
+}
+
+export async function fetchAdminUsers(
+  params: { page?: number; limit?: number; role?: string; search?: string } = {}
+): Promise<AdminPaginatedResponse<AdminUser>> {
+  const query = new URLSearchParams();
+  if (params.page) query.set("page", String(params.page));
+  if (params.limit) query.set("limit", String(params.limit));
+  if (params.role) query.set("role", params.role);
+  if (params.search) query.set("search", params.search);
+  const qs = query.toString();
+  const response = await apiFetch(
+    `${API_BASE_URL}/admin/users${qs ? `?${qs}` : ""}`,
+    authFetchOptions()
+  );
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(
+      data?.message || `Failed to fetch users: ${response.status}`,
+      response.status
+    );
+  }
+  return data;
+}
+
+export async function fetchAdminUserById(id: string): Promise<AdminUser> {
+  const response = await apiFetch(`${API_BASE_URL}/admin/users/${id}`, authFetchOptions());
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(
+      data?.message || `Failed to fetch user: ${response.status}`,
+      response.status
+    );
+  }
+  return data.data;
+}
+
+export async function fetchAdminDoctors(
+  params: { page?: number; limit?: number; specializationId?: string; search?: string } = {}
+): Promise<AdminPaginatedResponse<AdminDoctor>> {
+  const query = new URLSearchParams();
+  if (params.page) query.set("page", String(params.page));
+  if (params.limit) query.set("limit", String(params.limit));
+  if (params.specializationId) query.set("specializationId", params.specializationId);
+  if (params.search) query.set("search", params.search);
+  const qs = query.toString();
+  const response = await apiFetch(
+    `${API_BASE_URL}/admin/doctors${qs ? `?${qs}` : ""}`,
+    authFetchOptions()
+  );
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(
+      data?.message || `Failed to fetch doctors: ${response.status}`,
+      response.status
+    );
+  }
+  return data;
+}
+
+export async function fetchAdminDoctorById(id: string): Promise<AdminDoctor> {
+  const response = await apiFetch(`${API_BASE_URL}/admin/doctors/${id}`, authFetchOptions());
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(
+      data?.message || `Failed to fetch doctor: ${response.status}`,
+      response.status
+    );
+  }
+  return data.data;
+}
+
+export async function updateAdminDoctorStatus(
+  id: string,
+  isActive: boolean
+): Promise<AdminDoctor> {
+  const response = await apiFetch(
+    `${API_BASE_URL}/admin/doctors/${id}/status`,
+    authFetchOptions("PATCH", { isActive })
+  );
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(
+      data?.message || `Failed to update doctor status: ${response.status}`,
+      response.status
+    );
+  }
+  return data.data;
+}
+
+export async function fetchAdminPatients(
+  params: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    gender?: string;
+    bloodGroup?: string;
+  } = {}
+): Promise<AdminPaginatedResponse<AdminPatient>> {
+  const query = new URLSearchParams();
+  if (params.page) query.set("page", String(params.page));
+  if (params.limit) query.set("limit", String(params.limit));
+  if (params.search) query.set("search", params.search);
+  if (params.gender) query.set("gender", params.gender);
+  if (params.bloodGroup) query.set("bloodGroup", params.bloodGroup);
+  const qs = query.toString();
+  const response = await apiFetch(
+    `${API_BASE_URL}/admin/patients${qs ? `?${qs}` : ""}`,
+    authFetchOptions()
+  );
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(
+      data?.message || `Failed to fetch patients: ${response.status}`,
+      response.status
+    );
+  }
+  return data;
+}
+
+export async function fetchAdminPatientById(id: string): Promise<AdminPatient> {
+  const response = await apiFetch(`${API_BASE_URL}/admin/patients/${id}`, authFetchOptions());
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(
+      data?.message || `Failed to fetch patient: ${response.status}`,
+      response.status
+    );
+  }
+  return data.data;
+}
+
+export async function updateAdminPatientStatus(
+  id: string,
+  isActive: boolean
+): Promise<AdminPatient> {
+  const response = await apiFetch(
+    `${API_BASE_URL}/admin/patients/${id}/status`,
+    authFetchOptions("PATCH", { isActive })
+  );
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(
+      data?.message || `Failed to update patient status: ${response.status}`,
+      response.status
+    );
+  }
+  return data.data;
+}
+
+export async function fetchAdminAppointments(
+  params: {
+    page?: number;
+    limit?: number;
+    status?: string;
+    dateFrom?: string;
+    dateTo?: string;
+    search?: string;
+  } = {}
+): Promise<AdminPaginatedResponse<Appointment>> {
+  const query = new URLSearchParams();
+  if (params.page) query.set("page", String(params.page));
+  if (params.limit) query.set("limit", String(params.limit));
+  if (params.status) query.set("status", params.status);
+  if (params.dateFrom) query.set("dateFrom", params.dateFrom);
+  if (params.dateTo) query.set("dateTo", params.dateTo);
+  if (params.search) query.set("search", params.search);
+  const qs = query.toString();
+  const response = await apiFetch(
+    `${API_BASE_URL}/admin/appointments${qs ? `?${qs}` : ""}`,
+    authFetchOptions()
+  );
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(
+      data?.message || `Failed to fetch appointments: ${response.status}`,
+      response.status
+    );
+  }
+  return data;
+}
+
+export async function fetchAdminAppointmentById(id: string): Promise<Appointment> {
+  const response = await apiFetch(
+    `${API_BASE_URL}/admin/appointments/${id}`,
+    authFetchOptions()
+  );
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(
+      data?.message || `Failed to fetch appointment: ${response.status}`,
+      response.status
+    );
+  }
+  return data.data;
+}
+
+export async function updateAdminAppointmentStatus(
+  id: string,
+  status: "PENDING" | "CONFIRMED" | "COMPLETED" | "CANCELLED" | "NO_SHOW"
+): Promise<Appointment> {
+  const response = await apiFetch(
+    `${API_BASE_URL}/admin/appointments/${id}/status`,
+    authFetchOptions("PATCH", { status })
+  );
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(
+      data?.message || `Failed to update appointment status: ${response.status}`,
+      response.status
+    );
+  }
+  return data.data;
+}
+
+export async function fetchAdminAuditLogs(
+  params: {
+    page?: number;
+    limit?: number;
+    action?: string;
+    entity?: string;
+    userId?: string;
+    dateFrom?: string;
+    dateTo?: string;
+  } = {}
+): Promise<AdminPaginatedResponse<AuditLogItem>> {
+  const query = new URLSearchParams();
+  if (params.page) query.set("page", String(params.page));
+  if (params.limit) query.set("limit", String(params.limit));
+  if (params.action) query.set("action", params.action);
+  if (params.entity) query.set("entity", params.entity);
+  if (params.userId) query.set("userId", params.userId);
+  if (params.dateFrom) query.set("dateFrom", params.dateFrom);
+  if (params.dateTo) query.set("dateTo", params.dateTo);
+  const qs = query.toString();
+  const response = await apiFetch(
+    `${API_BASE_URL}/admin/audit-logs${qs ? `?${qs}` : ""}`,
+    authFetchOptions()
+  );
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(
+      data?.message || `Failed to fetch audit logs: ${response.status}`,
+      response.status
+    );
+  }
+  return data;
+}
+
+export async function fetchAdminAuditLogById(id: string): Promise<AuditLogItem> {
+  const response = await apiFetch(
+    `${API_BASE_URL}/admin/audit-logs/${id}`,
+    authFetchOptions()
+  );
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(
+      data?.message || `Failed to fetch audit log: ${response.status}`,
+      response.status
+    );
+  }
+  return data.data;
+}
+
+
 
 
 

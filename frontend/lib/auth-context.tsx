@@ -23,7 +23,7 @@ interface AuthContextValue {
   user: AuthUser | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<AuthUser>;
   logout: () => Promise<void>;
   checkAuth: () => Promise<boolean>;
 }
@@ -82,7 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     checkAuth().finally(() => setIsLoading(false));
   }, [checkAuth]);
 
-  const login = async (email: string, password: string): Promise<void> => {
+  const login = async (email: string, password: string): Promise<AuthUser> => {
     const res = await fetch(`${API_BASE}/auth/login`, {
       method: "POST",
       credentials: "include",
@@ -109,6 +109,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     setUser(authUser);
+    return authUser;
   };
 
   const logout = async (): Promise<void> => {

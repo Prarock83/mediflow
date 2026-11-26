@@ -12,7 +12,21 @@ function LoginForm() {
   const { login } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const nextUrl = searchParams.get("next") || "/dashboard";
+  const rawNext = searchParams.get("next")
+
+  const getRoleRedirect = (role?: string): string => {
+    if (role === "DOCTOR") {
+      if (rawNext && rawNext.startsWith("/doctor")) return rawNext;
+      return "/doctor/dashboard";
+    }
+    if (role === "ADMIN") {
+      if (rawNext && rawNext.startsWith("/admin")) return rawNext;
+      return "/admin/dashboard";
+    }
+    // PATIENT
+    if (rawNext && !rawNext.startsWith("/doctor")) return rawNext;
+    return "/dashboard";
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -20,8 +34,8 @@ function LoginForm() {
     setIsLoading(true);
 
     try {
-      await login(email, password);
-      router.push(nextUrl);
+      const authUser = await login(email, password);
+      router.push(getRoleRedirect(authUser.role));
     } catch (err: unknown) {
       if (err instanceof Error) {
         setError(err.message);

@@ -1,58 +1,46 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import Link from "next/link";
 import DoctorLayout from "@/components/doctor/DoctorLayout";
+import { useAuth } from "@/lib/auth-context";
 import {
   DoctorProfile,
   Appointment,
   DoctorAvailability,
   Consultation,
+  Prescription,
   NotificationItem,
   fetchDoctorMe,
   fetchDoctorAppointments,
   updateDoctorAppointmentStatus,
   fetchDoctorConsultations,
   fetchDoctorAvailabilities,
-  fetchNotifications,
+  fetchPatientPrescriptions,
+  fetchPatientNotifications,
 } from "@/lib/api";
+import { formatDoctorName, formatLocalTime, formatTimeRange } from "@/lib/format";
 
-// Date & Time Utility Helpers
 function isAppointmentToday(dateOrIso?: string): boolean {
   if (!dateOrIso) return false;
   const d = new Date(dateOrIso);
+  if (Number.isNaN(d.getTime())) return false;
   const now = new Date();
   return (
-    d.getUTCFullYear() === now.getUTCFullYear() &&
-    d.getUTCMonth() === now.getUTCMonth() &&
-    d.getUTCDate() === now.getUTCDate()
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate()
   );
-}
-
-function formatTimeDisplay(isoString?: string): string {
-  if (!isoString) return "";
-  const date = new Date(isoString);
-  let hours = date.getUTCHours();
-  const minutes = String(date.getUTCMinutes()).padStart(2, "0");
-  const ampm = hours >= 12 ? "PM" : "AM";
-  hours = hours % 12 || 12;
-  return `${hours}:${minutes} ${ampm}`;
-}
-
-function formatTimeRange(startIso?: string, endIso?: string): string {
-  if (!startIso) return "";
-  const startStr = formatTimeDisplay(startIso);
-  const endStr = endIso ? formatTimeDisplay(endIso) : "";
-  return endStr ? `${startStr} – ${endStr}` : startStr;
 }
 
 function formatDateDisplay(dateOrIso?: string): string {
   if (!dateOrIso) return "";
   const d = new Date(dateOrIso);
+  if (Number.isNaN(d.getTime())) return dateOrIso;
   return d.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",
-    timeZone: "UTC",
   });
 }
 
@@ -67,8 +55,8 @@ function getPatientInitials(firstName?: string, lastName?: string): string {
 }
 
 function getPatientName(app: Appointment): string {
-  if (app.patient?.user?.firstName && app.patient?.user?.lastName) {
-    return `${app.patient.user.firstName} ${app.patient.user.lastName}`;
+  if (app.patient?.user?.firstName || app.patient?.user?.lastName) {
+    return `${app.patient.user.firstName || ""} ${app.patient.user.lastName || ""}`.trim();
   }
   return "Patient";
 }
@@ -80,25 +68,22 @@ interface ToastNotice {
 }
 
 export default function DoctorDashboardPage() {
+  const { user } = useAuth();
   const [doctor, setDoctor] = useState<DoctorProfile | null>(null);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [consultations, setConsultations] = useState<Consultation[]>([]);
+  const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
   const [availabilities, setAvailabilities] = useState<DoctorAvailability[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Today Filter state: "ALL" | "CONFIRMED" | "PENDING" | "COMPLETED"
-  const [todayFilter, setTodayFilter] = useState<"ALL" | "CONFIRMED" | "PENDING" | "COMPLETED">("ALL");
-
-  // Search filter query
+  const [todayFilter, setTodayFilter] = useState<
+    "ALL" | "CONFIRMED" | "PENDING" | "COMPLETED"
+  >("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
-
-  // Action status loading tracker: appointment ID currently submitting
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
-
-  // Toast notification state
   const [toasts, setToasts] = useState<ToastNotice[]>([]);
 
   const showToast = (type: "success" | "error", message: string) => {
@@ -117,46 +102,31 @@ export default function DoctorDashboardPage() {
         docProfile,
         appsData,
         consultsData,
+        prescriptionsData,
         availData,
         notifsData,
       ] = await Promise.all([
-        fetchDoctorMe().catch((err) => {
-          console.warn("fetchDoctorMe warning:", err);
-          return null;
-        }),
-        fetchDoctorAppointments().catch((err) => {
-          console.warn("fetchDoctorAppointments warning:", err);
-          return [] as Appointment[];
-        }),
-        fetchDoctorConsultations().catch((err) => {
-          console.warn("fetchDoctorConsultations warning:", err);
-          return [] as Consultation[];
-        }),
-        fetchDoctorAvailabilities().catch((err) => {
-          console.warn("fetchDoctorAvailabilities warning:", err);
-          return [] as DoctorAvailability[];
-        }),
-        fetchNotifications().catch((err) => {
-          console.warn("fetchNotifications warning:", err);
-          return [] as NotificationItem[];
-        }),
+        fetchDoctorMe(),
+        fetchDoctorAppointments(),
+        fetchDoctorConsultations(),
+        fetchPatientPrescriptions(),
+        fetchDoctorAvailabilities(),
+        fetchPatientNotifications(),
       ]);
-
-      if (!docProfile) {
-        throw new Error("Unable to retrieve authenticated doctor profile.");
-      }
 
       setDoctor(docProfile);
       setAppointments(appsData || []);
       setConsultations(consultsData || []);
+      setPrescriptions(prescriptionsData || []);
       setAvailabilities(availData || []);
       setNotifications(notifsData || []);
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "We couldn't retrieve your dashboard information right now. Please try again.";
       console.error("Failed to load doctor dashboard:", err);
-      setError(
-        err?.message ||
-          "We couldn't retrieve your dashboard information right now. Please try again."
-      );
+      setError(message);
     } finally {
       setLoading(false);
     }
@@ -166,46 +136,39 @@ export default function DoctorDashboardPage() {
     loadDashboardData();
   }, [loadDashboardData]);
 
-  // Handle appointment status updates (Confirm / Cancel / Complete / No-Show)
   const handleStatusUpdate = async (
     appointmentId: string,
     newStatus: "CONFIRMED" | "CANCELLED" | "COMPLETED" | "NO_SHOW"
   ) => {
-    if (actionLoadingId) return; // Prevent duplicate concurrent submissions
+    if (actionLoadingId) return;
     setActionLoadingId(appointmentId);
 
     try {
       const updatedApp = await updateDoctorAppointmentStatus(appointmentId, newStatus);
-
-      // Update state locally upon backend response
       setAppointments((prev) =>
         prev.map((app) => (app.id === appointmentId ? updatedApp : app))
       );
-
       showToast(
         "success",
-        `Appointment status successfully updated to ${newStatus.toLowerCase()}.`
+        `Appointment status updated to ${newStatus.toLowerCase().replace("_", " ")}.`
       );
-    } catch (err: any) {
-      console.error("Status update error:", err);
-      showToast(
-        "error",
-        err?.message || "Failed to update appointment status. Please try again."
-      );
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Failed to update appointment status. Please try again.";
+      showToast("error", message);
     } finally {
       setActionLoadingId(null);
     }
   };
 
-  // Derived Dynamic Data & Calculations
   const todayAppointments = appointments
     .filter((app) => isAppointmentToday(app.appointmentDate || app.startTime))
     .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
 
-  // Filter today appointments based on filter tab & search query
   const filteredTodayAppointments = todayAppointments.filter((app) => {
-    const matchesFilter =
-      todayFilter === "ALL" || app.status === todayFilter;
+    const matchesFilter = todayFilter === "ALL" || app.status === todayFilter;
     const name = getPatientName(app).toLowerCase();
     const reason = (app.reason || "").toLowerCase();
     const query = searchQuery.toLowerCase().trim();
@@ -230,27 +193,24 @@ export default function DoctorDashboardPage() {
 
   const unreadNotifications = notifications.filter((n) => !n.isRead);
 
-  // Today Filter Counts
   const countTodayAll = todayAppointments.length;
   const countTodayConfirmed = todayAppointments.filter((a) => a.status === "CONFIRMED").length;
   const countTodayPending = todayAppointments.filter((a) => a.status === "PENDING").length;
   const countTodayCompleted = todayAppointments.filter((a) => a.status === "COMPLETED").length;
 
-  // Real Doctor Initials & Name
-  let doctorInitials = "DR";
-  if (doctor?.user?.firstName && doctor?.user?.lastName) {
-    doctorInitials = `${doctor.user.firstName.charAt(0)}${doctor.user.lastName.charAt(0)}`.toUpperCase();
-  } else if (doctor?.user?.firstName) {
-    doctorInitials = doctor.user.firstName.substring(0, 2).toUpperCase();
-  }
+  const doctorDisplayName = doctor?.user
+    ? formatDoctorName(doctor.user.firstName, doctor.user.lastName, false)
+    : user?.name
+      ? formatDoctorName(user.name, undefined, false)
+      : "Dr. Specialist";
+  const doctorGreetingName = doctorDisplayName.replace(/^Dr\.\s*/i, "").trim() || "Doctor";
+  const initialsParts = doctorGreetingName.split(/\s+/).filter(Boolean);
+  const doctorInitials =
+    initialsParts.length >= 2
+      ? `${initialsParts[0][0]}${initialsParts[1][0]}`.toUpperCase()
+      : doctorGreetingName.slice(0, 2).toUpperCase();
 
-  const doctorFirstName = doctor?.user?.firstName || "Doctor";
-  const doctorFullName = doctor?.user
-    ? `Dr. ${doctor.user.firstName} ${doctor.user.lastName}`
-    : "Doctor";
-
-  // Real availability for today
-  const todayDayOfWeek = new Date().getUTCDay();
+  const todayDayOfWeek = new Date().getDay();
   const todayAvailabilities = availabilities.filter(
     (a) => a.dayOfWeek === todayDayOfWeek && a.isAvailable
   );
@@ -267,7 +227,7 @@ export default function DoctorDashboardPage() {
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className={`pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-sm font-medium flex items-center gap-2 transition-all animate-in fade-in slide-in-from-bottom-2 ${
+            className={`pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-sm font-medium flex items-center gap-2 transition-all ${
               toast.type === "success"
                 ? "bg-teal-900 text-teal-100 border-teal-700"
                 : "bg-rose-900 text-rose-100 border-rose-700"
@@ -281,7 +241,7 @@ export default function DoctorDashboardPage() {
         ))}
       </div>
 
-      {/* DASHBOARD LEVEL ERROR STATE */}
+      {/* ERROR STATE */}
       {error && !loading && (
         <div className="bg-rose-50 border border-rose-200 rounded-2xl p-8 text-center my-8 max-w-2xl mx-auto shadow-sm">
           <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-4">
@@ -293,7 +253,7 @@ export default function DoctorDashboardPage() {
           <p className="text-slate-600 text-body-md mb-6">{error}</p>
           <button
             onClick={loadDashboardData}
-            className="px-6 py-2.5 bg-teal-600 hover:bg-teal-700 text-white font-label-md text-sm font-bold rounded-xl shadow-md transition-all"
+            className="px-6 py-2.5 bg-teal-600 hover:bg-teal-700 text-white font-label-md text-sm font-bold rounded-xl shadow-md transition-all cursor-pointer"
           >
             Try Again
           </button>
@@ -303,66 +263,76 @@ export default function DoctorDashboardPage() {
       {/* LOADING SKELETON STATE */}
       {loading && (
         <div className="flex flex-col gap-8 animate-pulse">
-          {/* Header Skeleton */}
           <div className="flex flex-col gap-2">
-            <div className="h-9 w-72 bg-slate-200 rounded-lg"></div>
-            <div className="h-5 w-96 bg-slate-200 rounded-lg"></div>
+            <div className="h-9 w-72 bg-slate-200 rounded-lg" />
+            <div className="h-5 w-96 bg-slate-200 rounded-lg" />
           </div>
-
-          {/* Metrics Grid Skeleton */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {[1, 2, 3, 4].map((i) => (
               <div
                 key={i}
                 className="bg-white border border-slate-200/70 rounded-xl p-6 h-32 flex flex-col justify-between"
               >
-                <div className="h-4 w-28 bg-slate-200 rounded"></div>
-                <div className="h-8 w-14 bg-slate-200 rounded"></div>
-                <div className="h-3 w-20 bg-slate-200 rounded"></div>
+                <div className="h-4 w-28 bg-slate-200 rounded" />
+                <div className="h-8 w-14 bg-slate-200 rounded" />
+                <div className="h-3 w-20 bg-slate-200 rounded" />
               </div>
             ))}
           </div>
-
-          {/* Workflow Columns Skeleton */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
             <div className="lg:col-span-8 flex flex-col gap-6">
-              <div className="bg-white border border-slate-200/70 rounded-xl p-6 h-80"></div>
-              <div className="bg-white border border-slate-200/70 rounded-xl p-6 h-60"></div>
+              <div className="bg-white border border-slate-200/70 rounded-xl p-6 h-80" />
+              <div className="bg-white border border-slate-200/70 rounded-xl p-6 h-60" />
             </div>
             <div className="lg:col-span-4 flex flex-col gap-6">
-              <div className="bg-white border border-slate-200/70 rounded-xl p-6 h-60"></div>
-              <div className="bg-white border border-slate-200/70 rounded-xl p-6 h-48"></div>
+              <div className="bg-white border border-slate-200/70 rounded-xl p-6 h-60" />
+              <div className="bg-white border border-slate-200/70 rounded-xl p-6 h-48" />
             </div>
           </div>
         </div>
       )}
 
-      {/* NORMAL DASHBOARD CONTENT (WHEN LOADED & NO ERROR) */}
+      {/* NORMAL DASHBOARD CONTENT */}
       {!loading && !error && (
         <div className="flex flex-col gap-8">
           {/* HEADER GREETING */}
-          <div className="flex flex-wrap justify-between items-start gap-4">
+          <div className="flex flex-wrap justify-between items-center gap-4">
             <div>
               <h1 className="text-2xl sm:text-3xl font-bold font-headline-lg text-slate-900 tracking-tight">
-                Good morning, Dr. {doctorFirstName}
+                Good morning, {doctorDisplayName}
               </h1>
               <p className="text-slate-500 font-body-md text-sm mt-1">
                 Here&apos;s what&apos;s happening with your appointments and patients today.
               </p>
             </div>
+            <div className="flex items-center gap-2.5">
+              <Link
+                href="/doctor/availability"
+                className="inline-flex items-center gap-2 px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/80 rounded-xl text-sm font-semibold shadow-2xs transition-all"
+              >
+                <span className="material-symbols-outlined text-[18px] text-teal-700">
+                  schedule
+                </span>
+                <span>Manage Availability</span>
+              </Link>
+              <Link
+                href="/doctor/appointments"
+                className="inline-flex items-center gap-2 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-sm font-semibold shadow-sm transition-all"
+              >
+                <span className="material-symbols-outlined text-[18px]">calendar_today</span>
+                <span>All Appointments</span>
+              </Link>
+            </div>
           </div>
 
           {/* 4 SUMMARY METRICS CARDS */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {/* Card 1: Today's Appointments */}
-            <div className="bg-white border border-slate-200/70 rounded-xl p-5 shadow-xs flex flex-col justify-between hover:shadow-sm transition-shadow">
+            <div className="bg-white border border-slate-200/70 rounded-xl p-5 shadow-2xs flex flex-col justify-between">
               <div className="flex items-center justify-between">
                 <span className="text-slate-600 font-label-md text-sm font-semibold">
                   Today&apos;s Appointments
                 </span>
-                <span className="material-symbols-outlined text-teal-600 text-xl">
-                  today
-                </span>
+                <span className="material-symbols-outlined text-teal-600 text-xl">today</span>
               </div>
               <div className="mt-3">
                 <span className="text-3xl font-bold font-headline-lg text-slate-900">
@@ -377,8 +347,7 @@ export default function DoctorDashboardPage() {
               </div>
             </div>
 
-            {/* Card 2: Pending Requests */}
-            <div className="bg-white border border-slate-200/70 rounded-xl p-5 shadow-xs flex flex-col justify-between hover:shadow-sm transition-shadow">
+            <div className="bg-white border border-slate-200/70 rounded-xl p-5 shadow-2xs flex flex-col justify-between">
               <div className="flex items-center justify-between">
                 <span className="text-slate-600 font-label-md text-sm font-semibold">
                   Pending Requests
@@ -397,15 +366,12 @@ export default function DoctorDashboardPage() {
               </div>
             </div>
 
-            {/* Card 3: Upcoming Appointments */}
-            <div className="bg-white border border-slate-200/70 rounded-xl p-5 shadow-xs flex flex-col justify-between hover:shadow-sm transition-shadow">
+            <div className="bg-white border border-slate-200/70 rounded-xl p-5 shadow-2xs flex flex-col justify-between">
               <div className="flex items-center justify-between">
                 <span className="text-slate-600 font-label-md text-sm font-semibold">
                   Upcoming Appointments
                 </span>
-                <span className="material-symbols-outlined text-indigo-600 text-xl">
-                  event
-                </span>
+                <span className="material-symbols-outlined text-indigo-600 text-xl">event</span>
               </div>
               <div className="mt-3">
                 <span className="text-3xl font-bold font-headline-lg text-slate-900">
@@ -413,12 +379,11 @@ export default function DoctorDashboardPage() {
                 </span>
               </div>
               <div className="mt-2 text-xs font-medium text-slate-500">
-                Scheduled future visits
+                {prescriptions.length} prescription{prescriptions.length === 1 ? "" : "s"} issued
               </div>
             </div>
 
-            {/* Card 4: Unread Notifications */}
-            <div className="bg-white border border-slate-200/70 rounded-xl p-5 shadow-xs flex flex-col justify-between hover:shadow-sm transition-shadow">
+            <div className="bg-white border border-slate-200/70 rounded-xl p-5 shadow-2xs flex flex-col justify-between">
               <div className="flex items-center justify-between">
                 <span className="text-slate-600 font-label-md text-sm font-semibold">
                   Unread Notifications
@@ -433,21 +398,20 @@ export default function DoctorDashboardPage() {
                 </span>
               </div>
               <div className="mt-2 text-xs font-medium text-slate-500">
-                Active alerts & updates
+                Active alerts &amp; updates
               </div>
             </div>
           </div>
 
           {/* MAIN TWO-COLUMN WORKFLOW GRID */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* LEFT COLUMN (8 cols): Primary Clinical Workflow */}
+            {/* LEFT COLUMN (8 cols) */}
             <div className="lg:col-span-8 flex flex-col gap-8">
-              {/* SECTION A: Today's Appointments */}
+              {/* Today's Appointments */}
               <section
                 id="todays-schedule"
-                className="bg-white border border-slate-200/70 rounded-2xl p-6 shadow-xs"
+                className="bg-white border border-slate-200/70 rounded-2xl p-6 shadow-2xs"
               >
-                {/* Header & Filters */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
                   <div>
                     <div className="flex items-center gap-2">
@@ -469,58 +433,41 @@ export default function DoctorDashboardPage() {
                     </p>
                   </div>
 
-                  {/* Dynamic Filter Tabs */}
-                  <div className="flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl text-xs font-semibold">
-                    <button
-                      onClick={() => setTodayFilter("ALL")}
-                      className={`px-3 py-1.5 rounded-lg transition-all ${
-                        todayFilter === "ALL"
-                          ? "bg-white text-teal-700 shadow-xs font-bold"
-                          : "text-slate-600 hover:text-slate-900"
-                      }`}
-                    >
-                      All ({countTodayAll})
-                    </button>
-                    <button
-                      onClick={() => setTodayFilter("CONFIRMED")}
-                      className={`px-3 py-1.5 rounded-lg transition-all ${
-                        todayFilter === "CONFIRMED"
-                          ? "bg-white text-teal-700 shadow-xs font-bold"
-                          : "text-slate-600 hover:text-slate-900"
-                      }`}
-                    >
-                      Confirmed ({countTodayConfirmed})
-                    </button>
-                    <button
-                      onClick={() => setTodayFilter("PENDING")}
-                      className={`px-3 py-1.5 rounded-lg transition-all ${
-                        todayFilter === "PENDING"
-                          ? "bg-white text-teal-700 shadow-xs font-bold"
-                          : "text-slate-600 hover:text-slate-900"
-                      }`}
-                    >
-                      Pending ({countTodayPending})
-                    </button>
-                    <button
-                      onClick={() => setTodayFilter("COMPLETED")}
-                      className={`px-3 py-1.5 rounded-lg transition-all ${
-                        todayFilter === "COMPLETED"
-                          ? "bg-white text-teal-700 shadow-xs font-bold"
-                          : "text-slate-600 hover:text-slate-900"
-                      }`}
-                    >
-                      Completed ({countTodayCompleted})
-                    </button>
+                  <div className="flex flex-wrap items-center gap-1 bg-slate-100/80 p-1 rounded-xl text-xs font-semibold">
+                    {(["ALL", "CONFIRMED", "PENDING", "COMPLETED"] as const).map((tab) => {
+                      const count =
+                        tab === "ALL"
+                          ? countTodayAll
+                          : tab === "CONFIRMED"
+                            ? countTodayConfirmed
+                            : tab === "PENDING"
+                              ? countTodayPending
+                              : countTodayCompleted;
+                      const label =
+                        tab === "ALL"
+                          ? "All"
+                          : tab.charAt(0) + tab.slice(1).toLowerCase();
+                      return (
+                        <button
+                          key={tab}
+                          onClick={() => setTodayFilter(tab)}
+                          className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                            todayFilter === tab
+                              ? "bg-white text-teal-700 shadow-2xs font-bold"
+                              : "text-slate-600 hover:text-slate-900"
+                          }`}
+                        >
+                          {label} ({count})
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
-                {/* Appointments List / Empty State */}
                 {filteredTodayAppointments.length === 0 ? (
                   <div className="py-12 text-center flex flex-col items-center justify-center">
                     <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mb-3">
-                      <span className="material-symbols-outlined text-2xl">
-                        event_busy
-                      </span>
+                      <span className="material-symbols-outlined text-2xl">event_busy</span>
                     </div>
                     <h4 className="text-slate-800 font-semibold text-sm">
                       No appointments today
@@ -545,8 +492,7 @@ export default function DoctorDashboardPage() {
                           className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50/70 px-3 rounded-xl transition-colors"
                         >
                           <div className="flex items-start gap-3.5">
-                            {/* Initials Avatar Circle */}
-                            <div className="w-11 h-11 rounded-full bg-teal-50 text-teal-800 font-bold font-headline-sm flex items-center justify-center shrink-0 border border-teal-200/60 text-sm shadow-2xs">
+                            <div className="w-11 h-11 rounded-full bg-teal-50 text-teal-800 font-bold font-headline-sm flex items-center justify-center shrink-0 border border-teal-200/60 text-sm">
                               {initials}
                             </div>
                             <div>
@@ -554,86 +500,56 @@ export default function DoctorDashboardPage() {
                                 <span className="font-bold text-slate-900 text-sm">
                                   {patientName}
                                 </span>
-
-                                {/* Real Status Badge */}
-                                {app.status === "CONFIRMED" && (
-                                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-teal-50 text-teal-700 border border-teal-200">
-                                    CONFIRMED
-                                  </span>
-                                )}
-                                {app.status === "PENDING" && (
-                                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-                                    PENDING
-                                  </span>
-                                )}
-                                {app.status === "COMPLETED" && (
-                                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                    COMPLETED
-                                  </span>
-                                )}
-                                {app.status === "CANCELLED" && (
-                                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-                                    CANCELLED
-                                  </span>
-                                )}
-                                {app.status === "NO_SHOW" && (
-                                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-                                    NO_SHOW
-                                  </span>
-                                )}
-
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                                  {app.status}
+                                </span>
                                 <span className="text-xs text-slate-500 font-medium">
                                   {formatTimeRange(app.startTime, app.endTime)}
                                 </span>
                               </div>
                               {app.reason && (
-                                <p className="text-slate-600 text-xs mt-1">
-                                  {app.reason}
-                                </p>
+                                <p className="text-slate-600 text-xs mt-1">{app.reason}</p>
                               )}
                             </div>
                           </div>
 
-                          {/* Actions based strictly on backend allowed status transitions */}
                           <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
                             {app.status === "PENDING" && (
                               <>
                                 <button
                                   disabled={isSubmitting}
                                   onClick={() => handleStatusUpdate(app.id, "CONFIRMED")}
-                                  className="px-3 py-1.5 text-xs font-bold rounded-lg bg-teal-600 hover:bg-teal-700 text-white shadow-2xs transition-all disabled:opacity-50 flex items-center gap-1"
+                                  className="px-3 py-1.5 text-xs font-bold rounded-lg bg-teal-600 hover:bg-teal-700 text-white transition-all disabled:opacity-50 cursor-pointer"
                                 >
                                   {isSubmitting ? "Updating..." : "Confirm"}
                                 </button>
                                 <button
                                   disabled={isSubmitting}
                                   onClick={() => handleStatusUpdate(app.id, "CANCELLED")}
-                                  className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 text-slate-700 hover:text-rose-600 hover:border-rose-300 hover:bg-rose-50 transition-all disabled:opacity-50"
+                                  className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 text-slate-700 hover:text-rose-600 hover:border-rose-300 hover:bg-rose-50 transition-all disabled:opacity-50 cursor-pointer"
                                 >
                                   Cancel
                                 </button>
                               </>
                             )}
-
                             {app.status === "CONFIRMED" && (
                               <>
                                 <button
                                   disabled={isSubmitting}
                                   onClick={() => handleStatusUpdate(app.id, "COMPLETED")}
-                                  className="px-3 py-1.5 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition-all disabled:opacity-50"
+                                  className="px-3 py-1.5 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition-all disabled:opacity-50 cursor-pointer"
                                 >
                                   {isSubmitting ? "Updating..." : "Mark Completed"}
                                 </button>
                                 <button
                                   disabled={isSubmitting}
                                   onClick={() => handleStatusUpdate(app.id, "NO_SHOW")}
-                                  className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 transition-all disabled:opacity-50"
+                                  className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 transition-all disabled:opacity-50 cursor-pointer"
                                 >
                                   No Show
                                 </button>
                               </>
                             )}
-
                             {(app.status === "COMPLETED" ||
                               app.status === "CANCELLED" ||
                               app.status === "NO_SHOW") && (
@@ -649,9 +565,9 @@ export default function DoctorDashboardPage() {
                 )}
               </section>
 
-              {/* SECTION B: Dedicated Pending Requests Box */}
-              <section className="bg-white border-2 border-amber-300/80 rounded-2xl p-6 shadow-xs relative overflow-hidden">
-                <div className="absolute top-0 left-0 right-0 h-1 bg-amber-400"></div>
+              {/* Pending Requests */}
+              <section className="bg-white border-2 border-amber-300/80 rounded-2xl p-6 shadow-2xs relative overflow-hidden">
+                <div className="absolute top-0 left-0 right-0 h-1 bg-amber-400" />
                 <div className="flex items-center justify-between flex-wrap gap-2 pb-4 border-b border-slate-100">
                   <div className="flex items-center gap-2.5">
                     <div className="p-1.5 rounded-xl bg-amber-50 text-amber-700">
@@ -702,23 +618,21 @@ export default function DoctorDashboardPage() {
                               </span>
                             </div>
                             {req.reason && (
-                              <p className="text-slate-600 text-xs mt-0.5">
-                                {req.reason}
-                              </p>
+                              <p className="text-slate-600 text-xs mt-0.5">{req.reason}</p>
                             )}
                           </div>
                           <div className="flex items-center gap-2 self-start md:self-center shrink-0">
                             <button
                               disabled={isSubmitting}
                               onClick={() => handleStatusUpdate(req.id, "CONFIRMED")}
-                              className="px-3 py-1.5 text-xs font-bold rounded-lg bg-teal-600 hover:bg-teal-700 text-white shadow-2xs transition-all disabled:opacity-50"
+                              className="px-3 py-1.5 text-xs font-bold rounded-lg bg-teal-600 hover:bg-teal-700 text-white transition-all disabled:opacity-50 cursor-pointer"
                             >
                               {isSubmitting ? "Updating..." : "Confirm"}
                             </button>
                             <button
                               disabled={isSubmitting}
                               onClick={() => handleStatusUpdate(req.id, "CANCELLED")}
-                              className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 text-slate-600 hover:text-rose-600 hover:border-rose-300 transition-all disabled:opacity-50"
+                              className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 text-slate-600 hover:text-rose-600 hover:border-rose-300 transition-all disabled:opacity-50 cursor-pointer"
                             >
                               Cancel
                             </button>
@@ -730,15 +644,18 @@ export default function DoctorDashboardPage() {
                 )}
               </section>
 
-              {/* SECTION C: Upcoming Appointments */}
-              <section className="bg-white border border-slate-200/70 rounded-2xl p-6 shadow-xs">
+              {/* Upcoming Appointments */}
+              <section className="bg-white border border-slate-200/70 rounded-2xl p-6 shadow-2xs">
                 <div className="flex items-center justify-between pb-4 border-b border-slate-100">
                   <h3 className="text-slate-900 font-headline-sm text-base font-bold">
                     Upcoming Appointments
                   </h3>
-                  <span className="text-xs text-slate-500 font-medium">
-                    Scheduled future clinical sessions
-                  </span>
+                  <Link
+                    href="/doctor/appointments"
+                    className="text-xs text-teal-700 hover:underline font-semibold"
+                  >
+                    View all →
+                  </Link>
                 </div>
 
                 {upcomingAppointments.length === 0 ? (
@@ -750,7 +667,7 @@ export default function DoctorDashboardPage() {
                     <table className="w-full text-left text-xs mt-2">
                       <thead>
                         <tr className="font-semibold text-slate-500 border-b border-slate-100">
-                          <th className="py-2.5 px-3">Date & Time</th>
+                          <th className="py-2.5 px-3">Date &amp; Time</th>
                           <th className="py-2.5 px-3">Patient</th>
                           <th className="py-2.5 px-3">Status</th>
                         </tr>
@@ -760,7 +677,7 @@ export default function DoctorDashboardPage() {
                           <tr key={app.id} className="hover:bg-slate-50/60">
                             <td className="py-3 px-3 font-medium">
                               {formatDateDisplay(app.appointmentDate || app.startTime)} •{" "}
-                              {formatTimeDisplay(app.startTime)}
+                              {formatLocalTime(app.startTime)}
                             </td>
                             <td className="py-3 px-3 font-semibold text-slate-900">
                               {getPatientName(app)}
@@ -779,45 +696,50 @@ export default function DoctorDashboardPage() {
               </section>
             </div>
 
-            {/* RIGHT COLUMN (4 cols): Clinician Context & Quick Actions */}
+            {/* RIGHT COLUMN (4 cols) */}
             <div className="lg:col-span-4 flex flex-col gap-6">
-              {/* CARD A: Doctor Profile & Availability */}
+              {/* Doctor Profile & Availability */}
               <div
                 id="doctor-profile"
-                className="bg-white border border-slate-200/70 rounded-2xl p-5 shadow-xs"
+                className="bg-white border border-slate-200/70 rounded-2xl p-5 shadow-2xs"
               >
                 <div className="flex items-center gap-3.5 pb-4 border-b border-slate-100">
                   <div className="w-14 h-14 rounded-full bg-teal-600 text-white flex items-center justify-center font-headline-sm font-bold text-lg ring-4 ring-teal-50 shadow-sm shrink-0">
                     {doctorInitials}
                   </div>
-                  <div>
-                    <h4 className="font-headline-sm font-bold text-slate-900 text-base">
-                      {doctorFullName}
+                  <div className="min-w-0">
+                    <h4 className="font-headline-sm font-bold text-slate-900 text-base truncate">
+                      {doctorDisplayName}
                     </h4>
                     <p className="text-xs text-teal-700 font-semibold mt-0.5">
                       {doctor?.specialization?.name || "Medical Specialist"}
                     </p>
                     <p className="text-[11px] text-slate-500 mt-0.5">
-                      {doctor?.experienceYears ? `${doctor.experienceYears} Years Experience` : "Experienced Practitioner"}
-                      {doctor?.consultationFee ? ` • Fee: ₹${doctor.consultationFee}` : ""}
+                      {doctor?.experienceYears
+                        ? `${doctor.experienceYears} Years Experience`
+                        : "Experienced Practitioner"}
+                      {doctor?.consultationFee !== undefined
+                        ? ` • Fee: $${doctor.consultationFee}`
+                        : ""}
                     </p>
                   </div>
                 </div>
 
-                {/* Availability Summary */}
                 <div className="mt-4 bg-slate-50 rounded-xl p-3.5 border border-slate-200/60">
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-xs font-semibold text-slate-600">Today&apos;s Schedule:</span>
+                    <span className="text-xs font-semibold text-slate-600">
+                      Today&apos;s Schedule:
+                    </span>
                     <span className="inline-flex items-center gap-1 text-[11px] font-bold text-teal-800 bg-teal-50 px-2 py-0.5 rounded-full border border-teal-200">
-                      <span className="w-1.5 h-1.5 rounded-full bg-teal-600 animate-pulse"></span>
-                      Configured
+                      <span className="w-1.5 h-1.5 rounded-full bg-teal-600" />
+                      {todayAvailabilities.length > 0 ? "Configured" : "Not Set"}
                     </span>
                   </div>
                   {todayAvailabilities.length > 0 ? (
                     <div className="space-y-1">
                       {todayAvailabilities.map((a) => (
                         <p key={a.id} className="text-sm font-bold text-slate-900">
-                          {a.startTime} – {a.endTime} ({a.slotDuration} min slots)
+                          {formatTimeRange(a.startTime, a.endTime)} ({a.slotDuration} min slots)
                         </p>
                       ))}
                     </div>
@@ -829,91 +751,75 @@ export default function DoctorDashboardPage() {
                 </div>
               </div>
 
-              {/* CARD B: Quick Actions Grid */}
-              <div className="bg-white border border-slate-200/70 rounded-2xl p-5 shadow-xs">
+              {/* Quick Actions */}
+              <div className="bg-white border border-slate-200/70 rounded-2xl p-5 shadow-2xs">
                 <h4 className="font-headline-sm font-bold text-slate-900 text-sm mb-3">
                   Quick Actions
                 </h4>
                 <div className="grid grid-cols-2 gap-2.5">
-                  <button
-                    onClick={() => {
-                      const el = document.getElementById("todays-schedule");
-                      el?.scrollIntoView({ behavior: "smooth" });
-                    }}
-                    className="flex flex-col items-center justify-center p-3 rounded-xl border border-slate-200/70 hover:border-teal-500 hover:bg-slate-50 transition-all text-center group cursor-pointer"
+                  <Link
+                    href="/doctor/appointments"
+                    className="flex flex-col items-center justify-center p-3 rounded-xl border border-slate-200/70 hover:border-teal-500 hover:bg-slate-50 transition-all text-center group"
                   >
-                    <div className="w-8 h-8 rounded-full bg-teal-100 text-teal-800 flex items-center justify-center mb-1.5 group-hover:scale-105 transition-transform">
+                    <div className="w-8 h-8 rounded-full bg-teal-100 text-teal-800 flex items-center justify-center mb-1.5">
                       <span className="material-symbols-outlined text-[18px]">
                         calendar_month
                       </span>
                     </div>
-                    <span className="text-xs font-semibold text-slate-800">
-                      Today&apos;s Schedule
-                    </span>
-                  </button>
+                    <span className="text-xs font-semibold text-slate-800">Appointments</span>
+                  </Link>
 
-                  <button
-                    onClick={() => {
-                      const el = document.getElementById("doctor-profile");
-                      el?.scrollIntoView({ behavior: "smooth" });
-                    }}
-                    className="flex flex-col items-center justify-center p-3 rounded-xl border border-slate-200/70 hover:border-teal-500 hover:bg-slate-50 transition-all text-center group cursor-pointer"
+                  <Link
+                    href="/doctor/availability"
+                    className="flex flex-col items-center justify-center p-3 rounded-xl border border-slate-200/70 hover:border-teal-500 hover:bg-slate-50 transition-all text-center group"
                   >
-                    <div className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-800 flex items-center justify-center mb-1.5 group-hover:scale-105 transition-transform">
-                      <span className="material-symbols-outlined text-[18px]">
-                        schedule
-                      </span>
+                    <div className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-800 flex items-center justify-center mb-1.5">
+                      <span className="material-symbols-outlined text-[18px]">schedule</span>
                     </div>
-                    <span className="text-xs font-semibold text-slate-800">
-                      Manage Availability
-                    </span>
-                  </button>
+                    <span className="text-xs font-semibold text-slate-800">Availability</span>
+                  </Link>
 
-                  <button
-                    onClick={() => {
-                      const el = document.getElementById("recent-consultations");
-                      el?.scrollIntoView({ behavior: "smooth" });
-                    }}
-                    className="flex flex-col items-center justify-center p-3 rounded-xl border border-slate-200/70 hover:border-teal-500 hover:bg-slate-50 transition-all text-center group cursor-pointer"
+                  <Link
+                    href="/doctor/consultations"
+                    className="flex flex-col items-center justify-center p-3 rounded-xl border border-slate-200/70 hover:border-teal-500 hover:bg-slate-50 transition-all text-center group"
                   >
-                    <div className="w-8 h-8 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center mb-1.5 group-hover:scale-105 transition-transform">
+                    <div className="w-8 h-8 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center mb-1.5">
                       <span className="material-symbols-outlined text-[18px]">
                         clinical_notes
                       </span>
                     </div>
-                    <span className="text-xs font-semibold text-slate-800">
-                      Consultations
-                    </span>
-                  </button>
+                    <span className="text-xs font-semibold text-slate-800">Consultations</span>
+                  </Link>
 
-                  <button
-                    onClick={() => showToast("success", "Prescriptions module active.")}
-                    className="flex flex-col items-center justify-center p-3 rounded-xl border border-slate-200/70 hover:border-teal-500 hover:bg-slate-50 transition-all text-center group cursor-pointer"
+                  <Link
+                    href="/doctor/prescriptions"
+                    className="flex flex-col items-center justify-center p-3 rounded-xl border border-slate-200/70 hover:border-teal-500 hover:bg-slate-50 transition-all text-center group"
                   >
-                    <div className="w-8 h-8 rounded-full bg-teal-50 text-teal-700 flex items-center justify-center mb-1.5 group-hover:scale-105 transition-transform">
+                    <div className="w-8 h-8 rounded-full bg-teal-50 text-teal-700 flex items-center justify-center mb-1.5">
                       <span className="material-symbols-outlined text-[18px]">
                         prescriptions
                       </span>
                     </div>
-                    <span className="text-xs font-semibold text-slate-800">
-                      Prescriptions
-                    </span>
-                  </button>
+                    <span className="text-xs font-semibold text-slate-800">Prescriptions</span>
+                  </Link>
                 </div>
               </div>
 
-              {/* CARD C: Recent Consultations */}
+              {/* Recent Consultations */}
               <div
                 id="recent-consultations"
-                className="bg-white border border-slate-200/70 rounded-2xl p-5 shadow-xs"
+                className="bg-white border border-slate-200/70 rounded-2xl p-5 shadow-2xs"
               >
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                   <h4 className="font-headline-sm font-bold text-slate-900 text-sm">
                     Recent Consultations
                   </h4>
-                  <span className="material-symbols-outlined text-slate-400 text-base">
-                    history
-                  </span>
+                  <Link
+                    href="/doctor/consultations"
+                    className="text-xs text-teal-700 hover:underline font-semibold"
+                  >
+                    View all
+                  </Link>
                 </div>
 
                 {consultations.length === 0 ? (
@@ -943,11 +849,6 @@ export default function DoctorDashboardPage() {
                               Diagnosis: {c.diagnosis}
                             </p>
                           )}
-                          {c.notes && (
-                            <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">
-                              {c.notes}
-                            </p>
-                          )}
                         </div>
                       );
                     })}
@@ -955,8 +856,8 @@ export default function DoctorDashboardPage() {
                 )}
               </div>
 
-              {/* CARD D: Recent Notifications Preview */}
-              <div className="bg-white border border-slate-200/70 rounded-2xl p-5 shadow-xs">
+              {/* Recent Notifications */}
+              <div className="bg-white border border-slate-200/70 rounded-2xl p-5 shadow-2xs">
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                   <div className="flex items-center gap-2">
                     <h4 className="font-headline-sm font-bold text-slate-900 text-sm">
@@ -968,9 +869,12 @@ export default function DoctorDashboardPage() {
                       </span>
                     )}
                   </div>
-                  <span className="material-symbols-outlined text-slate-400 text-base">
-                    notifications
-                  </span>
+                  <Link
+                    href="/doctor/notifications"
+                    className="text-xs text-teal-700 hover:underline font-semibold"
+                  >
+                    View all
+                  </Link>
                 </div>
 
                 {notifications.length === 0 ? (

@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import PatientSidebar from "./PatientSidebar";
 import PatientTopbar from "./PatientTopbar";
+import { useAuth } from "@/lib/auth-context";
 
 interface PatientLayoutProps {
   children: React.ReactNode;
@@ -11,9 +13,36 @@ interface PatientLayoutProps {
 
 export default function PatientLayout({
   children,
-  unreadNotificationsCount = 2,
+  unreadNotificationsCount = 0,
 }: PatientLayoutProps) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const { user, isLoading, isAuthenticated } = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (isLoading) return;
+    if (!isAuthenticated) {
+      router.replace(`/login?next=${encodeURIComponent(pathname || "/dashboard")}`);
+      return;
+    }
+    if (user && user.role === "DOCTOR") {
+      router.replace("/doctor/dashboard");
+    } else if (user && user.role === "ADMIN") {
+      router.replace("/admin/dashboard");
+    }
+  }, [isLoading, isAuthenticated, user, router, pathname]);
+
+  if (isLoading || !isAuthenticated || (user && user.role !== "PATIENT")) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-8 h-8 border-4 border-teal-600 border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm text-slate-500 font-medium">Verifying session...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="bg-slate-50 font-body-md text-body-md text-on-surface antialiased relative min-h-screen selection:bg-teal-100 selection:text-teal-900">

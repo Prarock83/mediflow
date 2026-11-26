@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useAuth } from "@/lib/auth-context";
 
 interface DoctorSidebarProps {
   isOpen?: boolean;
@@ -10,25 +11,34 @@ interface DoctorSidebarProps {
 
 interface NavItem {
   label: string;
-  href?: string;
+  href: string;
   icon: string;
 }
 
 export default function DoctorSidebar({ isOpen = false, onClose }: DoctorSidebarProps) {
   const pathname = usePathname();
+  const { logout } = useAuth();
 
-  const navItems: NavItem[] = [
+  const mainNavItems: NavItem[] = [
     { label: "Dashboard", href: "/doctor/dashboard", icon: "grid_view" },
-    { label: "Appointments", icon: "calendar_today" },
-    { label: "Patients", icon: "groups" },
-    { label: "Consultations", icon: "clinical_notes" },
-    { label: "Prescriptions", icon: "prescriptions" },
-    { label: "Medical Records", icon: "folder_shared" },
-    { label: "Availability", icon: "schedule" },
-    { label: "Notifications", icon: "notifications" },
-    { label: "Profile", icon: "account_circle" },
-    { label: "Settings", icon: "settings" },
+    { label: "Appointments", href: "/doctor/appointments", icon: "calendar_today" },
+    { label: "Patients", href: "/doctor/patients", icon: "groups" },
+    { label: "Consultations", href: "/doctor/consultations", icon: "clinical_notes" },
+    { label: "Prescriptions", href: "/doctor/prescriptions", icon: "prescriptions" },
+    { label: "Medical Records", href: "/doctor/medical-records", icon: "folder_shared" },
+    { label: "Availability", href: "/doctor/availability", icon: "schedule" },
+    { label: "Notifications", href: "/doctor/notifications", icon: "notifications" },
   ];
+
+  const bottomNavItems: NavItem[] = [
+    { label: "Profile", href: "/doctor/profile", icon: "account_circle" },
+    { label: "Settings", href: "/doctor/settings", icon: "settings" },
+  ];
+
+  const handleLogout = async () => {
+    if (onClose) onClose();
+    await logout();
+  };
 
   return (
     <>
@@ -41,13 +51,13 @@ export default function DoctorSidebar({ isOpen = false, onClose }: DoctorSidebar
       )}
 
       <aside
-        className={`fixed left-0 top-0 h-full w-64 bg-white/65 backdrop-blur-xl border-r border-white/80 shadow-[4px_0_24px_rgba(15,23,42,0.03)] z-50 flex flex-col justify-between pt-space-lg pb-space-lg transition-transform duration-300 ${
+        className={`fixed left-0 top-0 h-full w-64 bg-white/75 backdrop-blur-xl border-r border-slate-200/70 shadow-[4px_0_24px_rgba(15,23,42,0.03)] z-50 flex flex-col justify-between pt-5 pb-5 transition-transform duration-300 ${
           isOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         }`}
       >
-        <div className="flex flex-col">
+        <div className="flex flex-col overflow-y-auto">
           {/* Logo & Brand Header */}
-          <div className="px-5 mb-7 flex items-center justify-between">
+          <div className="px-5 mb-6 flex items-center justify-between">
             <Link href="/doctor/dashboard" className="flex items-center gap-3 group">
               <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-teal-700 via-teal-600 to-teal-500 flex items-center justify-center text-white shadow-md shadow-teal-700/20 group-hover:scale-105 transition-transform shrink-0">
                 <svg
@@ -86,76 +96,80 @@ export default function DoctorSidebar({ isOpen = false, onClose }: DoctorSidebar
           </div>
 
           {/* Main Navigation Group */}
-          <nav className="flex flex-col gap-1.5 px-space-md">
-            {navItems.map((item) => {
-              const isActive = item.href ? pathname === item.href : false;
-
-              if (item.href) {
-                return (
-                  <Link
-                    key={item.label}
-                    href={item.href}
-                    onClick={onClose}
-                    className={`flex items-center gap-space-md px-space-md py-space-sm transition-all duration-200 rounded-xl ${
-                      isActive
-                        ? "bg-teal-600 text-white font-label-md text-label-md shadow-md shadow-teal-600/25 border border-teal-400/30 backdrop-blur-md"
-                        : "text-slate-600 hover:text-slate-900 hover:bg-white/70 border border-transparent hover:border-white/80"
-                    }`}
-                  >
-                    <span
-                      className={`material-symbols-outlined text-[20px] ${
-                        isActive ? "text-white" : "text-slate-500"
-                      }`}
-                    >
-                      {item.icon}
-                    </span>
-                    <span className="font-label-md text-label-md">{item.label}</span>
-                  </Link>
-                );
-              }
+          <nav className="flex flex-col gap-1 px-3">
+            {mainNavItems.map((item) => {
+              const isActive =
+                pathname === item.href ||
+                (item.href !== "/doctor/dashboard" && pathname.startsWith(item.href));
 
               return (
-                <div
-                  key={item.label}
-                  className="flex items-center justify-between px-space-md py-space-sm rounded-xl text-slate-400 opacity-60 cursor-not-allowed select-none"
-                  title={`${item.label} (Not available)`}
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={onClose}
+                  className={`flex items-center gap-3 px-3.5 py-2.5 transition-all duration-200 rounded-xl ${
+                    isActive
+                      ? "bg-teal-600 text-white font-label-md text-label-md shadow-md shadow-teal-600/25 border border-teal-400/30 backdrop-blur-md"
+                      : "text-slate-600 hover:text-slate-900 hover:bg-white/80 border border-transparent hover:border-slate-200/60"
+                  }`}
                 >
-                  <div className="flex items-center gap-space-md">
-                    <span className="material-symbols-outlined text-[20px] text-slate-400">
-                      {item.icon}
-                    </span>
-                    <span className="font-label-md text-label-md">{item.label}</span>
-                  </div>
-                </div>
+                  <span
+                    className={`material-symbols-outlined text-[20px] w-6 h-6 shrink-0 flex items-center justify-center ${
+                      isActive ? "text-white" : "text-slate-500"
+                    }`}
+                  >
+                    {item.icon}
+                  </span>
+                  <span className="font-label-md text-label-md whitespace-nowrap">
+                    {item.label}
+                  </span>
+                </Link>
               );
             })}
           </nav>
         </div>
 
-        {/* Bottom Group: Logout */}
-        <div className="flex flex-col gap-1 px-space-md pt-space-md border-t border-white/60">
-          <nav className="flex flex-col gap-1.5">
-            <div
-              className="flex items-center gap-space-md px-space-md py-space-sm rounded-xl text-slate-500 hover:bg-slate-100/70 cursor-pointer transition-colors border border-transparent"
-              onClick={async () => {
-                if (typeof window !== "undefined") {
-                  try {
-                    await fetch("http://localhost:5001/api/auth/logout", {
-                      method: "POST",
-                      credentials: "include",
-                    });
-                  } catch {}
-                  localStorage.removeItem("token");
-                  localStorage.removeItem("mediflow_user");
-                  window.location.href = "/login";
-                }
-              }}
+        {/* Bottom Navigation Group */}
+        <div className="flex flex-col gap-1 px-3 pt-3 border-t border-slate-200/60 mt-auto">
+          <nav className="flex flex-col gap-1">
+            {bottomNavItems.map((item) => {
+              const isActive = pathname.startsWith(item.href);
+
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={onClose}
+                  className={`flex items-center gap-3 px-3.5 py-2.5 transition-all duration-150 rounded-xl ${
+                    isActive
+                      ? "bg-teal-600 text-white font-label-md text-label-md shadow-md shadow-teal-600/25 border border-teal-400/30"
+                      : "text-slate-600 hover:text-slate-900 hover:bg-white/80 border border-transparent hover:border-slate-200/60"
+                  }`}
+                >
+                  <span
+                    className={`material-symbols-outlined text-[20px] w-6 h-6 shrink-0 flex items-center justify-center ${
+                      isActive ? "text-white" : "text-slate-500"
+                    }`}
+                  >
+                    {item.icon}
+                  </span>
+                  <span className="font-label-md text-label-md whitespace-nowrap">
+                    {item.label}
+                  </span>
+                </Link>
+              );
+            })}
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-rose-600 hover:bg-rose-50/80 transition-colors border border-transparent hover:border-rose-100 text-left w-full cursor-pointer"
             >
-              <span className="material-symbols-outlined text-[20px] text-rose-500">
+              <span className="material-symbols-outlined text-[20px] w-6 h-6 shrink-0 flex items-center justify-center">
                 logout
               </span>
-              <span className="font-label-md text-label-md text-slate-700">Logout</span>
-            </div>
+              <span className="font-label-md text-label-md whitespace-nowrap">Logout</span>
+            </button>
           </nav>
         </div>
       </aside>
