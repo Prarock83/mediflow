@@ -1,10 +1,14 @@
 import { Request, Response, NextFunction } from "express";
 import { authService } from "../services/auth.service";
+import { env } from "../config/env";
+
+const IS_SECURE_COOKIE =
+  env.NODE_ENV === "production" || env.COOKIE_SAME_SITE === "none";
 
 const COOKIE_OPTIONS = {
   httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: "strict" as const,
+  secure: IS_SECURE_COOKIE,
+  sameSite: env.COOKIE_SAME_SITE,
   maxAge: 60 * 60 * 1000, // 1 hour in ms
   path: "/",
 };
@@ -40,16 +44,14 @@ export const loginHandler = async (
   try {
     const result = await authService.loginUser(req.body);
 
-    // Set token as httpOnly cookie for web clients
+    // Set JWT strictly in httpOnly cookie — never expose token in JSON response body
     res.cookie("token", result.token, COOKIE_OPTIONS);
 
-    // Return user info and token (preserves API client compatibility)
     res.status(200).json({
       status: "success",
       message: "Login successful",
       data: {
         user: result.user,
-        token: result.token,
       },
     });
   } catch (error) {
@@ -58,10 +60,15 @@ export const loginHandler = async (
 };
 
 export const logoutHandler = (
-  req: Request,
+  _req: Request,
   res: Response
 ): void => {
-  res.clearCookie("token", { path: "/" });
+  res.clearCookie("token", {
+    path: "/",
+    httpOnly: true,
+    secure: IS_SECURE_COOKIE,
+    sameSite: env.COOKIE_SAME_SITE,
+  });
   res.status(200).json({
     status: "success",
     message: "Logged out successfully",
@@ -74,7 +81,6 @@ export const getMeHandler = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    // req.user is set by requireAuth middleware
     if (!req.user) {
       res.status(401).json({ status: "error", message: "Not authenticated" });
       return;

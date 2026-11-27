@@ -1,7 +1,9 @@
 import express from "express";
 import cors from "cors";
+import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import { env } from "./config/env";
+import { AppError } from "./middleware/error.middleware";
 import healthRoutes from "./routes/health.routes";
 import authRoutes from "./routes/auth.routes";
 import patientRoutes from "./routes/patient.routes";
@@ -26,9 +28,26 @@ import { errorHandler } from "./middleware/error.middleware";
 const app = express();
 const PORT = env.PORT;
 
+app.set("trust proxy", env.TRUST_PROXY);
+app.use(helmet());
 app.use(
   cors({
-    origin: "http://localhost:3000",
+    origin: (origin, callback) => {
+      // Allow server-to-server requests, curl, and health checks without Origin header
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+      const normalized = origin.trim().replace(/\/+$/, "");
+      if (env.CORS_ORIGINS.includes(normalized)) {
+        callback(null, true);
+        return;
+      }
+      const err: AppError = new Error("Not allowed by CORS");
+      err.statusCode = 403;
+      err.isOperational = true;
+      callback(err);
+    },
     credentials: true,
   })
 );

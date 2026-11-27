@@ -200,9 +200,17 @@ describe("Auth Routes - POST /api/auth/login", () => {
       role: "DOCTOR",
     });
 
-    // JWT token verification
-    expect(response.body.data.token).toBeDefined();
-    const decodedToken = jwt.verify(response.body.data.token, env.JWT_SECRET) as any;
+    // JWT must be delivered strictly in httpOnly cookie, not in JSON body
+    expect(response.body.data.token).toBeUndefined();
+    const setCookieHeaders = response.headers["set-cookie"];
+    expect(setCookieHeaders).toBeDefined();
+    const cookieStr = Array.isArray(setCookieHeaders)
+      ? setCookieHeaders.join("; ")
+      : String(setCookieHeaders);
+    expect(cookieStr).toContain("HttpOnly");
+    const tokenMatch = cookieStr.match(/token=([^;]+)/);
+    expect(tokenMatch).toBeTruthy();
+    const decodedToken = jwt.verify(tokenMatch![1], env.JWT_SECRET) as any;
     expect(decodedToken.id).toBe("user-uuid-999");
     expect(decodedToken.role).toBe("DOCTOR");
 
