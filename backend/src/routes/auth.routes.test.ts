@@ -4,6 +4,8 @@ import jwt from "jsonwebtoken";
 import { app } from "../server";
 import { prisma } from "../lib/prisma";
 import { env } from "../config/env";
+import { authService } from "../services/auth.service";
+import { UserRole } from "@prisma/client";
 
 // Mock Prisma client to isolate unit/integration tests from actual database
 jest.mock("../lib/prisma", () => ({
@@ -39,10 +41,10 @@ describe("Auth Routes - POST /api/auth/register", () => {
     });
 
     const response = await request(app).post("/api/auth/register").send({
-      name: "Dr. John Watson",
+      name: "John Watson",
       email: "john.watson@mediflow.com",
       password: "securePassword123",
-      role: "DOCTOR",
+      role: "PATIENT",
     });
 
     expect(response.status).toBe(201);
@@ -51,9 +53,9 @@ describe("Auth Routes - POST /api/auth/register", () => {
       message: "User registered successfully",
       data: {
         id: "usr-12345",
-        name: "Dr. John Watson",
+        name: "John Watson",
         email: "john.watson@mediflow.com",
-        role: "DOCTOR",
+        role: "PATIENT",
       },
     });
 
@@ -116,6 +118,100 @@ describe("Auth Routes - POST /api/auth/register", () => {
     expect(mockUser.create).not.toHaveBeenCalled();
   });
 
+  it("should default to PATIENT when role is omitted during registration", async () => {
+    mockUser.findUnique.mockResolvedValueOnce(null);
+    (mockUser.create as jest.Mock).mockImplementationOnce(async (args: any) => ({
+      id: "usr-default-patient",
+      email: args.data.email,
+      passwordHash: args.data.passwordHash,
+      firstName: args.data.firstName,
+      lastName: args.data.lastName,
+      role: args.data.role,
+      isActive: true,
+      createdAt: new Date("2026-09-21T00:00:00.000Z"),
+      updatedAt: new Date("2026-09-21T00:00:00.000Z"),
+    }));
+
+    const response = await request(app).post("/api/auth/register").send({
+      name: "Alice Smith",
+      email: "alice.smith@mediflow.com",
+      password: "securePassword123",
+    });
+
+    expect(response.status).toBe(201);
+    expect(response.body.data.role).toBe("PATIENT");
+    expect(mockUser.create.mock.calls[0][0].data.role).toBe(UserRole.PATIENT);
+  });
+
+  it("should reject public registration with role=DOCTOR (prevent privilege escalation)", async () => {
+    const response = await request(app).post("/api/auth/register").send({
+      name: "Fake Doctor",
+      email: "fake.doctor@mediflow.com",
+      password: "securePassword123",
+      role: "DOCTOR",
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.status).toBe("error");
+    expect(response.body.message).toBe("Validation failed");
+    expect(response.body.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: "role",
+          message: "Public registration only supports the PATIENT role",
+        }),
+      ])
+    );
+    expect(mockUser.create).not.toHaveBeenCalled();
+  });
+
+  it("should reject public registration with role=ADMIN (prevent privilege escalation)", async () => {
+    const response = await request(app).post("/api/auth/register").send({
+      name: "Fake Admin",
+      email: "fake.admin@mediflow.com",
+      password: "securePassword123",
+      role: "ADMIN",
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.status).toBe("error");
+    expect(response.body.message).toBe("Validation failed");
+    expect(response.body.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: "role",
+          message: "Public registration only supports the PATIENT role",
+        }),
+      ])
+    );
+    expect(mockUser.create).not.toHaveBeenCalled();
+  });
+
+  it("should force UserRole.PATIENT in AuthService.registerUser even if called directly with a privileged role", async () => {
+    mockUser.findUnique.mockResolvedValueOnce(null);
+    (mockUser.create as jest.Mock).mockImplementationOnce(async (args: any) => ({
+      id: "usr-forced-patient",
+      email: args.data.email,
+      passwordHash: args.data.passwordHash,
+      firstName: args.data.firstName,
+      lastName: args.data.lastName,
+      role: args.data.role,
+      isActive: true,
+      createdAt: new Date("2026-09-21T00:00:00.000Z"),
+      updatedAt: new Date("2026-09-21T00:00:00.000Z"),
+    }));
+
+    const result = await authService.registerUser({
+      name: "Direct Call",
+      email: "direct.call@mediflow.com",
+      password: "securePassword123",
+      role: "ADMIN" as any,
+    });
+
+    expect(result.role).toBe(UserRole.PATIENT);
+    expect(mockUser.create.mock.calls[0][0].data.role).toBe(UserRole.PATIENT);
+  });
+
   it("should return 400 Validation Error for invalid user role", async () => {
     const response = await request(app).post("/api/auth/register").send({
       name: "Super Admin",
@@ -131,7 +227,7 @@ describe("Auth Routes - POST /api/auth/register", () => {
       expect.arrayContaining([
         expect.objectContaining({
           path: "role",
-          message: "Role must be one of PATIENT, DOCTOR, or ADMIN",
+          message: "Public registration only supports the PATIENT role",
         }),
       ])
     );

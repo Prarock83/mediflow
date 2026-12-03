@@ -49,14 +49,14 @@ export class AuthService {
     const firstName = nameParts[0] || input.name;
     const lastName = nameParts.slice(1).join(" ");
 
-    // Persist new user
+    // Public registration always creates PATIENT accounts regardless of any supplied role
     const createdUser = await prisma.user.create({
       data: {
         email: normalizedEmail,
         passwordHash,
         firstName,
         lastName,
-        role: input.role as UserRole,
+        role: UserRole.PATIENT,
       },
     });
 

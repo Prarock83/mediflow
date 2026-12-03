@@ -13,9 +13,12 @@ export const registerSchema = z.object({
   password: z
     .string()
     .min(8, "Password must be at least 8 characters long"),
-  role: z.enum(["PATIENT", "DOCTOR", "ADMIN"], {
-    message: "Role must be one of PATIENT, DOCTOR, or ADMIN",
-  }),
+  role: z
+    .literal("PATIENT", {
+      message: "Public registration only supports the PATIENT role",
+    })
+    .optional()
+    .default("PATIENT"),
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;

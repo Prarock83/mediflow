@@ -38,7 +38,7 @@ curl -i http://localhost:5001/api/health/db
 
 | Method | Path | Auth | Body | Result |
 | --- | --- | --- | --- | --- |
-| `POST` | `/api/auth/register` | Public | `name` (min 2), `email`, `password` (min 8), `role` | `201` and the new user (`id`, `name`, `email`, `role`). Does not set a cookie. |
+| `POST` | `/api/auth/register` | Public | `name` (min 2), `email`, `password` (min 8), optional `role` (`"PATIENT"` only) | `201` and the new `PATIENT` user (`id`, `name`, `email`, `role`). Does not set a cookie. |
 | `POST` | `/api/auth/login` | Public | `email`, `password` | `200`, sets the `token` cookie, returns `{ data: { user } }` |
 | `POST` | `/api/auth/logout` | Public | — | `200` and clears the cookie |
 | `GET` | `/api/auth/me` | Any role | — | `200` `{ data: { id, role } }` |
