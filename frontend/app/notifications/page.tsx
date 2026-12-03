@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { errorMessage } from "@/lib/errors";
+import { scheduleEffect } from "@/lib/schedule-effect";
+
+import { useEffect, useRef, useState, useCallback } from "react";
 import Link from "next/link";
 import PatientLayout from "@/components/patient/PatientLayout";
 import {
@@ -62,9 +65,11 @@ export default function NotificationsPage() {
 
   // Toast feedback state
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const toastSeq = useRef(0);
 
   const addToast = (message: string, type: "success" | "error" = "success") => {
-    const toastId = Math.random().toString(36).substring(2, 9);
+    toastSeq.current += 1;
+    const toastId = String(toastSeq.current);
     setToasts((prev) => [...prev, { id: toastId, type, message }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== toastId));
@@ -86,9 +91,9 @@ export default function NotificationsPage() {
       });
   }, []);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffect(() => {
     loadNotifications();
-  }, [loadNotifications]);
+  }), [loadNotifications]);
 
   // Derived Metrics
   const totalCount = notifications.length;
@@ -137,9 +142,9 @@ export default function NotificationsPage() {
         prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
       );
       addToast("Notification marked as read.", "success");
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Mark as read error:", err);
-      addToast(err?.message || "Failed to mark notification as read.", "error");
+      addToast(errorMessage(err, "Failed to mark notification as read."), "error");
     }
   };
 
@@ -189,9 +194,9 @@ export default function NotificationsPage() {
       setNotifications((prev) => prev.filter((n) => n.id !== id));
       setConfirmDeleteId(null);
       addToast("Notification deleted successfully.", "success");
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Delete notification error:", err);
-      addToast(err?.message || "Failed to delete notification.", "error");
+      addToast(errorMessage(err, "Failed to delete notification."), "error");
     }
   };
 
@@ -300,7 +305,7 @@ export default function NotificationsPage() {
               Unable to load notifications
             </h2>
             <p className="font-body-md text-body-md text-secondary mt-2 max-w-md">
-              We couldn't retrieve your notifications right now. Please try again.
+              We could not retrieve your notifications right now. Please try again.
             </p>
             <div className="flex items-center gap-3 mt-6">
               <button
@@ -328,10 +333,10 @@ export default function NotificationsPage() {
               <span className="material-symbols-outlined text-[36px]">mark_email_read</span>
             </div>
             <h2 className="font-headline-md text-headline-md text-on-surface font-semibold">
-              You're all caught up
+              You are all caught up
             </h2>
             <p className="font-body-md text-body-md text-secondary mt-2 max-w-md">
-              You don't have any notifications right now. We'll let you know when something important happens.
+              You do not have any notifications right now. We will let you know when something important happens.
             </p>
           </div>
         )}
@@ -506,7 +511,7 @@ export default function NotificationsPage() {
                   No unread notifications
                 </h2>
                 <p className="font-body-md text-body-md text-secondary mt-2 max-w-md">
-                  You're all caught up.
+                  You are all caught up.
                 </p>
                 <button
                   type="button"

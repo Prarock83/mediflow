@@ -1,5 +1,7 @@
 "use client";
 
+import { scheduleEffect } from "@/lib/schedule-effect";
+
 import { useEffect, useState, useCallback } from "react";
 import AdminLayout from "@/components/admin/AdminLayout";
 import {
@@ -63,9 +65,9 @@ export default function AdminAppointmentsPage() {
     [statusFilter, dateFrom, dateTo, searchQuery]
   );
 
-  useEffect(() => {
+  useEffect(() => scheduleEffect(() => {
     loadAppointments(1);
-  }, [loadAppointments]);
+  }), [loadAppointments]);
 
   const handleStatusUpdate = async (
     id: string,

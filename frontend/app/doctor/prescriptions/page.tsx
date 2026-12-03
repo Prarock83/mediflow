@@ -1,5 +1,7 @@
 "use client";
 
+import { scheduleEffect } from "@/lib/schedule-effect";
+
 import { useEffect, useState, useCallback, useMemo } from "react";
 import DoctorLayout from "@/components/doctor/DoctorLayout";
 import {
@@ -85,9 +87,9 @@ export default function DoctorPrescriptionsPage() {
     }
   }, []);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffect(() => {
     loadData();
-  }, [loadData]);
+  }), [loadData]);
 
   // Consultations that don't already have a prescription
   const eligibleConsultations = useMemo(() => {

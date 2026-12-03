@@ -1,5 +1,7 @@
 "use client";
 
+import { scheduleEffect } from "@/lib/schedule-effect";
+
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import PatientLayout from "@/components/patient/PatientLayout";
@@ -52,9 +54,9 @@ export default function PrescriptionsPage() {
       });
   }, []);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffect(() => {
     loadPrescriptions();
-  }, [loadPrescriptions]);
+  }), [loadPrescriptions]);
 
   // Dynamic Summary Metrics
   const totalPrescriptions = prescriptions.length;
@@ -200,7 +202,7 @@ export default function PrescriptionsPage() {
               Unable to load prescriptions
             </h2>
             <p className="font-body-md text-body-md text-on-surface-variant max-w-md mb-space-lg">
-              We couldn't retrieve your prescriptions right now. Please try again.
+              We could not retrieve your prescriptions right now. Please try again.
             </p>
             <div className="flex items-center gap-3">
               <button

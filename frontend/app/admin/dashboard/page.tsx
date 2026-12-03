@@ -1,5 +1,7 @@
 "use client";
 
+import { scheduleEffect } from "@/lib/schedule-effect";
+
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import AdminLayout from "@/components/admin/AdminLayout";
@@ -58,9 +60,9 @@ export default function AdminDashboardPage() {
     }
   }, []);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffect(() => {
     loadDashboard();
-  }, [loadDashboard]);
+  }), [loadDashboard]);
 
   return (
     <AdminLayout>

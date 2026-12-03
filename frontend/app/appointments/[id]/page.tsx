@@ -1,5 +1,7 @@
 "use client";
 
+import { scheduleEffect } from "@/lib/schedule-effect";
+
 import { useEffect, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -150,16 +152,16 @@ export default function AppointmentDetailsViewPage() {
         setPatientProfile(profileData);
         setIsLoading(false);
       })
-      .catch((err: any) => {
+      .catch((err: unknown) => {
         console.error("Failed to load appointment details:", err);
         setError("We couldn't retrieve this appointment right now. Please try again.");
         setIsLoading(false);
       });
   }, [appointmentId]);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffect(() => {
     loadData();
-  }, [loadData]);
+  }), [loadData]);
 
   const handleCopyUuid = () => {
     if (!appointment?.id) return;

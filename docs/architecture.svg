@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="420" viewBox="0 0 960 420" role="img" aria-labelledby="title desc">
+  <title id="title">MediFlow architecture</title>
+  <desc id="desc">Browsers use the Vercel frontend, which calls the Render API. Render stores data in Neon PostgreSQL. GitHub pushes trigger the Vercel and Render deploys.</desc>
+  <rect width="960" height="420" fill="#f8fafc"/>
+  <text x="32" y="42" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="700" fill="#0f172a">MediFlow architecture</text>
+  <text x="32" y="68" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#475569">GitHub triggers deploys to Vercel and Render. Render uses Neon.</text>
+
+  <g font-family="ui-sans-serif, system-ui, sans-serif">
+    <rect x="32" y="110" width="170" height="64" rx="12" fill="#ccfbf1" stroke="#0f766e"/>
+    <text x="117" y="138" text-anchor="middle" font-size="14" font-weight="700" fill="#115e59">Patient</text>
+    <text x="117" y="156" text-anchor="middle" font-size="12" fill="#115e59">/dashboard</text>
+
+    <rect x="32" y="190" width="170" height="64" rx="12" fill="#e0f2fe" stroke="#0369a1"/>
+    <text x="117" y="218" text-anchor="middle" font-size="14" font-weight="700" fill="#0c4a6e">Doctor</text>
+    <text x="117" y="236" text-anchor="middle" font-size="12" fill="#0c4a6e">/doctor</text>
+
+    <rect x="32" y="270" width="170" height="64" rx="12" fill="#e0e7ff" stroke="#4338ca"/>
+    <text x="117" y="298" text-anchor="middle" font-size="14" font-weight="700" fill="#312e81">Admin</text>
+    <text x="117" y="316" text-anchor="middle" font-size="12" fill="#312e81">/admin</text>
+
+    <rect x="300" y="168" width="200" height="108" rx="14" fill="#ffffff" stroke="#0f766e" stroke-width="2"/>
+    <text x="400" y="206" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">Vercel</text>
+    <text x="400" y="228" text-anchor="middle" font-size="12" fill="#475569">Next.js frontend</text>
+    <text x="400" y="248" text-anchor="middle" font-size="12" fill="#475569">httpOnly cookie session</text>
+
+    <rect x="590" y="168" width="160" height="108" rx="14" fill="#ffffff" stroke="#0369a1" stroke-width="2"/>
+    <text x="670" y="206" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">Render</text>
+    <text x="670" y="228" text-anchor="middle" font-size="12" fill="#475569">Express API</text>
+    <text x="670" y="248" text-anchor="middle" font-size="12" fill="#475569">JWT · Zod · RBAC</text>
+
+    <rect x="820" y="184" width="110" height="76" rx="14" fill="#ffffff" stroke="#4338ca" stroke-width="2"/>
+    <text x="875" y="216" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Neon</text>
+    <text x="875" y="236" text-anchor="middle" font-size="12" fill="#475569">PostgreSQL</text>
+  </g>
+
+  <path d="M202 222 H300" stroke="#0f766e" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M500 222 H590" stroke="#0369a1" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M750 222 H820" stroke="#4338ca" stroke-width="2" marker-end="url(#arrow)"/>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 Z" fill="#334155"/>
+    </marker>
+  </defs>
+  <text x="32" y="380" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#64748b">The browser never stores the JWT. The API sets it as an httpOnly cookie and reads it on later requests.</text>
+</svg>

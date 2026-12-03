@@ -1,5 +1,7 @@
 "use client";
 
+import { scheduleEffect } from "@/lib/schedule-effect";
+
 import { useEffect, useState, useCallback } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
@@ -54,9 +56,9 @@ export default function PrescriptionDetailPage() {
       });
   }, [rxId]);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffect(() => {
     loadPrescription();
-  }, [loadPrescription]);
+  }), [loadPrescription]);
 
   return (
     <PatientLayout>

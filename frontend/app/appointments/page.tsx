@@ -1,5 +1,8 @@
 "use client";
 
+import { errorMessage } from "@/lib/errors";
+import { scheduleEffect } from "@/lib/schedule-effect";
+
 import { Suspense, useEffect, useState, useCallback } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -159,6 +162,7 @@ function AppointmentBookingContent() {
   const [slotsError, setSlotsError] = useState<string | null>(null);
 
   const [selectedSlot, setSelectedSlot] = useState<DoctorSlotItem | null>(null);
+  const [nowMs] = useState(() => Date.now());
 
   // Load appointments list if no doctorId
   const loadAppointments = useCallback(() => {
@@ -170,23 +174,23 @@ function AppointmentBookingContent() {
         setPatientAppointments(res);
         setIsLoadingAppointments(false);
       })
-      .catch((err: any) => {
+      .catch((err: unknown) => {
         console.error("Failed to load patient appointments:", err);
         setAppointmentsError(
-          err?.message || "We couldn't retrieve your appointments right now. Please check your connection and try again."
+          errorMessage(err, "We couldn't retrieve your appointments right now. Please check your connection and try again.")
         );
         setIsLoadingAppointments(false);
       });
   }, [doctorId]);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffect(() => {
     if (!doctorId) {
       loadAppointments();
     }
-  }, [doctorId, loadAppointments]);
+  }), [doctorId, loadAppointments]);
 
   // Fetch Doctor Profile when doctorId changes
-  useEffect(() => {
+  useEffect(() => scheduleEffect(() => {
     if (!doctorId) return;
     setIsLoadingDoctor(true);
     fetchDoctorById(doctorId)
@@ -198,7 +202,7 @@ function AppointmentBookingContent() {
         console.error("Failed to load doctor profile:", err);
         setIsLoadingDoctor(false);
       });
-  }, [doctorId]);
+  }), [doctorId]);
 
   // Fetch Slots for selected date
   const loadSlotsForDate = useCallback(
@@ -212,10 +216,10 @@ function AppointmentBookingContent() {
         const response = await fetchDoctorSlots(doctorId, dateStr);
         setSlots(response.slots || []);
         setIsLoadingSlots(false);
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error("Failed to load doctor slots:", err);
         setSlotsError(
-          err?.message || "Something went wrong while retrieving clinic slots. Please try again."
+          errorMessage(err, "Something went wrong while retrieving clinic slots. Please try again.")
         );
         setIsLoadingSlots(false);
       }
@@ -223,11 +227,11 @@ function AppointmentBookingContent() {
     [doctorId]
   );
 
-  useEffect(() => {
+  useEffect(() => scheduleEffect(() => {
     if (doctorId && selectedDateStr) {
       loadSlotsForDate(selectedDateStr);
     }
-  }, [doctorId, selectedDateStr, loadSlotsForDate]);
+  }), [doctorId, selectedDateStr, loadSlotsForDate]);
 
   // Navigation handlers for 7-day rail
   const handlePrevWeek = () => {
@@ -265,8 +269,7 @@ function AppointmentBookingContent() {
   // =========================================================
   // CALCULATIONS & DERIVED DATA FOR MY APPOINTMENTS LIST SCREEN
   // =========================================================
-  const nowMs = Date.now();
-  const nowDateStr = formatUtcDateToYmd(new Date());
+  const nowDateStr = formatUtcDateToYmd(new Date(nowMs));
 
   const isAppointmentUpcoming = (app: Appointment) => {
     if (app.status === "CANCELLED" || app.status === "NO_SHOW" || app.status === "COMPLETED") {
@@ -315,7 +318,7 @@ function AppointmentBookingContent() {
   }
 
   // Filter by status dropdown, date dropdown, and search query
-  let filteredAppointments = tabBaseAppointments.filter((app) => {
+  const filteredAppointments = tabBaseAppointments.filter((app) => {
     // Status Filter
     if (statusFilter !== "ALL" && app.status !== statusFilter) {
       return false;

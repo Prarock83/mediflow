@@ -1,5 +1,7 @@
 "use client";
 
+import { scheduleEffect } from "@/lib/schedule-effect";
+
 import { useEffect, useState, useCallback } from "react";
 import PatientLayout from "@/components/patient/PatientLayout";
 import DashboardHeader from "@/components/patient/DashboardHeader";
@@ -175,9 +177,9 @@ export default function PatientDashboardPage() {
     }
   }, []);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffect(() => {
     loadDashboardData();
-  }, [loadDashboardData]);
+  }), [loadDashboardData]);
 
   return (
     <PatientLayout unreadNotificationsCount={stats.unreadNotificationsCount}>

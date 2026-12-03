@@ -1,5 +1,8 @@
 "use client";
 
+import { errorMessage } from "@/lib/errors";
+import { scheduleEffect } from "@/lib/schedule-effect";
+
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -63,7 +66,7 @@ function AppointmentConfirmContent() {
   const [generalError, setGeneralError] = useState<string | null>(null);
 
   // Fetch doctor details
-  useEffect(() => {
+  useEffect(() => scheduleEffect(() => {
     if (!doctorId) {
       setIsLoadingDoctor(false);
       return;
@@ -78,10 +81,10 @@ function AppointmentConfirmContent() {
         console.error("Failed to load doctor profile:", err);
         setIsLoadingDoctor(false);
       });
-  }, [doctorId]);
+  }), [doctorId]);
 
   // Fetch patient profile details
-  useEffect(() => {
+  useEffect(() => scheduleEffect(() => {
     setIsLoadingPatient(true);
     fetchPatientProfile()
       .then((data) => {
@@ -92,7 +95,7 @@ function AppointmentConfirmContent() {
         console.warn("Could not fetch patient profile:", err);
         setIsLoadingPatient(false);
       });
-  }, []);
+  }), []);
 
   const getDoctorInitials = (doc: DoctorProfile) => {
     if (doc.user?.firstName && doc.user?.lastName) {
@@ -127,7 +130,7 @@ function AppointmentConfirmContent() {
 
       setSubmittedAppointment(created);
       setIsSubmitting(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Failed to submit appointment:", err);
       setIsSubmitting(false);
 
@@ -135,8 +138,10 @@ function AppointmentConfirmContent() {
         setIs409Conflict(true);
       } else {
         setGeneralError(
-          err?.message ||
+          errorMessage(
+            err,
             "Something went wrong while processing your appointment request. Your booking was not registered. Please try again."
+          )
         );
       }
     }

@@ -1,5 +1,7 @@
 "use client";
 
+import { scheduleEffect } from "@/lib/schedule-effect";
+
 import { useEffect, useState, useCallback, useMemo } from "react";
 import DoctorLayout from "@/components/doctor/DoctorLayout";
 import {
@@ -78,9 +80,9 @@ export default function DoctorConsultationsPage() {
     }
   }, []);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffect(() => {
     loadData();
-  }, [loadData]);
+  }), [loadData]);
 
   // Only CONFIRMED or COMPLETED appointments without an existing consultation
   const eligibleAppointments = useMemo(() => {

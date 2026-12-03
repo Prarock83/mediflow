@@ -1,5 +1,7 @@
 "use client";
 
+import { scheduleEffect } from "@/lib/schedule-effect";
+
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -57,7 +59,7 @@ function AppointmentDetailsContent() {
     router.push(`/appointments/confirm?${query.toString()}`);
   };
 
-  useEffect(() => {
+  useEffect(() => scheduleEffect(() => {
     if (doctorId) {
       setIsLoadingDoctor(true);
       fetchDoctorById(doctorId)
@@ -69,7 +71,7 @@ function AppointmentDetailsContent() {
           setIsLoadingDoctor(false);
         });
     }
-  }, [doctorId]);
+  }), [doctorId]);
 
   return (
     <div className="flex flex-col w-full max-w-4xl mx-auto pb-12 gap-space-lg">

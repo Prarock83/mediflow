@@ -1,5 +1,7 @@
 "use client";
 
+import { scheduleEffect } from "@/lib/schedule-effect";
+
 import React, {
   createContext,
   useContext,
@@ -78,9 +80,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // On mount, verify session
-  useEffect(() => {
+  useEffect(() => scheduleEffect(() => {
     checkAuth().finally(() => setIsLoading(false));
-  }, [checkAuth]);
+  }), [checkAuth]);
 
   const login = async (email: string, password: string): Promise<AuthUser> => {
     const res = await fetch(`${API_BASE}/auth/login`, {

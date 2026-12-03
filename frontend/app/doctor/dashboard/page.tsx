@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { scheduleEffect } from "@/lib/schedule-effect";
+
+import { useEffect, useRef, useState, useCallback } from "react";
 import Link from "next/link";
 import DoctorLayout from "@/components/doctor/DoctorLayout";
 import { useAuth } from "@/lib/auth-context";
@@ -85,9 +87,12 @@ export default function DoctorDashboardPage() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastNotice[]>([]);
+  const [nowMs] = useState(() => Date.now());
+  const toastSeq = useRef(0);
 
   const showToast = (type: "success" | "error", message: string) => {
-    const id = Date.now().toString();
+    toastSeq.current += 1;
+    const id = String(toastSeq.current);
     setToasts((prev) => [...prev, { id, type, message }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -132,9 +137,9 @@ export default function DoctorDashboardPage() {
     }
   }, []);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffect(() => {
     loadDashboardData();
-  }, [loadDashboardData]);
+  }), [loadDashboardData]);
 
   const handleStatusUpdate = async (
     appointmentId: string,
@@ -186,7 +191,7 @@ export default function DoctorDashboardPage() {
         app.status !== "CANCELLED" &&
         app.status !== "COMPLETED" &&
         app.status !== "NO_SHOW" &&
-        new Date(app.startTime).getTime() >= Date.now() - 24 * 60 * 60 * 1000
+        new Date(app.startTime).getTime() >= nowMs - 24 * 60 * 60 * 1000
     )
     .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())
     .slice(0, 5);

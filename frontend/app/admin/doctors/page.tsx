@@ -1,5 +1,7 @@
 "use client";
 
+import { scheduleEffect } from "@/lib/schedule-effect";
+
 import { useEffect, useState, useCallback } from "react";
 import AdminLayout from "@/components/admin/AdminLayout";
 import {
@@ -53,9 +55,9 @@ export default function AdminDoctorsPage() {
     }
   }, [searchQuery]);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffect(() => {
     loadDoctors(1);
-  }, [loadDoctors]);
+  }), [loadDoctors]);
 
   const handleToggleStatus = async (doc: AdminDoctor) => {
     const nextActive = !(doc.user?.isActive ?? true);

@@ -1,5 +1,8 @@
 "use client";
 
+import { errorMessage } from "@/lib/errors";
+import { scheduleEffect } from "@/lib/schedule-effect";
+
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import PatientLayout from "@/components/patient/PatientLayout";
@@ -91,9 +94,9 @@ export default function FindDoctorsPage() {
       });
 
       setIsLoading(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Failed to load doctors:", err);
-      setError(err?.message || "Something went wrong while loading the doctor directory. Please verify your connection or try again.");
+      setError(errorMessage(err, "Something went wrong while loading the doctor directory. Please verify your connection or try again."));
       setIsLoading(false);
     }
   }, [
@@ -106,9 +109,9 @@ export default function FindDoctorsPage() {
   ]);
 
   // Initial load & query trigger
-  useEffect(() => {
+  useEffect(() => scheduleEffect(() => {
     loadDoctors();
-  }, [loadDoctors]);
+  }), [loadDoctors]);
 
   // Search Submit
   const handleSearchSubmit = () => {
@@ -315,7 +318,11 @@ export default function FindDoctorsPage() {
               <div className="relative">
                 <select
                   value={selectedSort}
-                  onChange={(e) => handleSortChange(e.target.value as any)}
+                  onChange={(e) =>
+                    handleSortChange(
+                      e.target.value as "newest" | "experience" | "consultationFee"
+                    )
+                  }
                   className="w-full appearance-none bg-slate-50 hover:bg-slate-100/80 text-slate-800 font-label-md text-label-md py-2.5 pl-3 pr-8 rounded-xl border border-slate-200/60 focus:outline-none focus:bg-white transition-all cursor-pointer"
                 >
                   <option value="newest">Newest</option>

@@ -1,5 +1,7 @@
 "use client";
 
+import { scheduleEffect } from "@/lib/schedule-effect";
+
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import PatientLayout from "@/components/patient/PatientLayout";
@@ -93,9 +95,9 @@ export default function MedicalRecordsPage() {
       });
   }, []);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffect(() => {
     loadRecords();
-  }, [loadRecords]);
+  }), [loadRecords]);
 
   // Derived metrics
   const totalRecords = records.length;
@@ -227,7 +229,7 @@ export default function MedicalRecordsPage() {
               Unable to load medical records
             </h2>
             <p className="font-body-md text-body-md text-on-surface-variant mt-space-xs max-w-md">
-              We couldn't retrieve your medical records right now. Please try again.
+              We could not retrieve your medical records right now. Please try again.
             </p>
             <div className="mt-space-lg flex items-center gap-space-sm">
               <button

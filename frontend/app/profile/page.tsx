@@ -1,5 +1,7 @@
 "use client";
 
+import { scheduleEffect } from "@/lib/schedule-effect";
+
 import { useEffect, useState, useCallback, FormEvent } from "react";
 import Link from "next/link";
 import PatientLayout from "@/components/patient/PatientLayout";
@@ -109,7 +111,7 @@ export default function ProfilePage() {
 
         setIsLoading(false);
       })
-      .catch((err: any) => {
+      .catch((err: unknown) => {
         if (err instanceof ApiError && err.status === 404) {
           // Profile does not exist yet for this patient
           setHasProfile(false);
@@ -139,9 +141,9 @@ export default function ProfilePage() {
       });
   }, []);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffect(() => {
     loadProfile();
-  }, [loadProfile]);
+  }), [loadProfile]);
 
   // Read-only User identity values
   const firstName = profile?.user?.firstName || authUser.firstName;
@@ -215,7 +217,7 @@ export default function ProfilePage() {
       });
 
       setIsSubmitting(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Save profile error:", err);
       setSaveError("Your changes couldn't be saved. Please try again.");
       setIsSubmitting(false);

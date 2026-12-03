@@ -1,5 +1,7 @@
 "use client";
 
+import { scheduleEffect } from "@/lib/schedule-effect";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { DoctorProfile, fetchRecommendedDoctors } from "@/lib/api";
@@ -36,7 +38,7 @@ export default function RecommendedDoctors({
   const [isLoading, setIsLoading] = useState<boolean>(initialDoctors.length === 0);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffect(() => {
     let isMounted = true;
     if (initialDoctors.length === 0) {
       setIsLoading(true);
@@ -58,7 +60,7 @@ export default function RecommendedDoctors({
     return () => {
       isMounted = false;
     };
-  }, [initialDoctors.length]);
+  }), [initialDoctors.length]);
 
   // Static fallback presentation list matching Stitch visual design if API has 0 records
   const fallbackList = [

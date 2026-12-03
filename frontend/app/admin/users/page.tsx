@@ -1,5 +1,7 @@
 "use client";
 
+import { scheduleEffect } from "@/lib/schedule-effect";
+
 import { useEffect, useState, useCallback } from "react";
 import AdminLayout from "@/components/admin/AdminLayout";
 import {
@@ -44,9 +46,9 @@ export default function AdminUsersPage() {
     }
   }, [roleFilter, searchQuery]);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffect(() => {
     loadUsers(1);
-  }, [loadUsers]);
+  }), [loadUsers]);
 
   const handleViewUser = async (id: string) => {
     setDetailLoading(true);

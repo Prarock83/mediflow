@@ -1,5 +1,7 @@
 "use client";
 
+import { scheduleEffect } from "@/lib/schedule-effect";
+
 import { useEffect, useState, useCallback } from "react";
 import AdminLayout from "@/components/admin/AdminLayout";
 import {
@@ -51,9 +53,9 @@ export default function AdminAuditLogsPage() {
     [actionFilter, entityFilter, dateFrom, dateTo]
   );
 
-  useEffect(() => {
+  useEffect(() => scheduleEffect(() => {
     loadLogs(1);
-  }, [loadLogs]);
+  }), [loadLogs]);
 
   const handleViewLog = async (id: string) => {
     try {

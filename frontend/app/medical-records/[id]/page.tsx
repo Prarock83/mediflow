@@ -1,5 +1,7 @@
 "use client";
 
+import { scheduleEffect } from "@/lib/schedule-effect";
+
 import { useEffect, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -56,9 +58,9 @@ export default function MedicalRecordDetailPage() {
       });
   }, [recordId]);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffect(() => {
     loadRecord();
-  }, [loadRecord]);
+  }), [loadRecord]);
 
   return (
     <PatientLayout>

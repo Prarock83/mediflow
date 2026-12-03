@@ -1,5 +1,7 @@
 "use client";
 
+import { scheduleEffect } from "@/lib/schedule-effect";
+
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import PatientLayout from "@/components/patient/PatientLayout";
@@ -17,7 +19,7 @@ export default function DoctorDetailPage({
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffect(() => {
     setIsLoading(true);
     setError(null);
     fetchDoctorById(doctorId)
@@ -30,7 +32,7 @@ export default function DoctorDetailPage({
         setError("Unable to load doctor profile. Please verify doctor ID or try again.");
         setIsLoading(false);
       });
-  }, [doctorId]);
+  }), [doctorId]);
 
   const getInitials = (doc: DoctorProfile) => {
     if (doc.user?.firstName && doc.user?.lastName) {

@@ -12,8 +12,8 @@
 - [Project Structure](#-project-structure)
 - [Database Foundation](#-database-foundation)
 - [Local Development Setup](#-local-development-setup)
-- [Planned Modules](#-planned-modules)
-- [Project Roadmap](#-project-roadmap)
+- [Deployment](#deployment)
+- [Modules](#modules)
 
 ---
 
@@ -25,10 +25,31 @@ MediFlow streamlines healthcare operations by providing role-specific workflows 
 
 ## 📊 Current Development Status
 
-- ✅ **Backend Foundation**: Express + TypeScript server initialized with CORS, Dotenv, Nodemon, and `/api/health` verification endpoint.
-- ✅ **Database Foundation**: PostgreSQL database initialized with Prisma ORM (13 domain models, 2 enums, double-booking slot constraints, initial migration applied).
-- ⚙️ **Frontend Foundation**: Initialized Next.js (App Router) + TypeScript + Tailwind CSS application setup.
-- ⏳ **Upcoming**: Authentication (JWT + bcrypt), API Controllers, Patient/Doctor modules, Appointment scheduling logic, and Frontend UI components.
+- ✅ **API**: Auth, patient and doctor profiles, availability, appointments, consultations, records, prescriptions, documents, notifications, admin management, and audit logs. See [backend/docs/API.md](backend/docs/API.md).
+- ✅ **Database**: PostgreSQL with Prisma (13 models, role and appointment enums, unique doctor slot constraint).
+- ✅ **Portals**: Patient, doctor, and admin interfaces in the Next.js app, with httpOnly cookie sessions.
+- ✅ **CI**: GitHub Actions runs the backend test suite and the frontend typecheck, lint, and tests on every push and pull request.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Browser[Patient, doctor, and admin browsers] --> Vercel[Vercel: Next.js frontend]
+  Vercel -->|"HTTPS JSON + cookie"| Render[Render: Express API]
+  Render --> Neon[(Neon: PostgreSQL)]
+  GitHub[GitHub repository] -.->|push to main| Vercel
+  GitHub -.->|push to main| Render
+```
+
+![MediFlow architecture diagram](docs/architecture.svg)
+
+The frontend calls `NEXT_PUBLIC_API_URL`. The API allows that origin through `CORS_ORIGIN` and sets the session cookie. Helmet, Zod validation, role checks, and an auth rate limiter sit in front of the route handlers.
+
+## Screenshots
+
+![Sign in](docs/screenshots/login.png)
+
+The patient, doctor, and admin dashboards open after sign-in. Capturing those needs a browser session, which was not available from this environment.
 
 ---
 
@@ -36,18 +57,20 @@ MediFlow streamlines healthcare operations by providing role-specific workflows 
 
 ### Architecture
 MediFlow follows a decoupled client-server architecture:
-- **Frontend**: Single-Page / Server-Rendered web interface built with Next.js (App Router).
-- **Backend API**: RESTful API service built with Node.js, Express, and TypeScript.
-- **Database Layer**: Relational data store using PostgreSQL managed via Prisma ORM.
+- **Frontend**: Next.js app hosted on Vercel.
+- **Backend API**: Express service hosted on Render.
+- **Database**: PostgreSQL on Neon, accessed with Prisma.
+- **Source and triggers**: GitHub stores the code. A push to `main` is what tells Vercel and Render to deploy.
 
 ### Tech Stack
 
 | Component | Technologies |
 | --- | --- |
-| **Frontend** | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4 |
-| **Backend** | Node.js, Express.js 5, TypeScript, Nodemon, ts-node |
-| **Database** | PostgreSQL 16, Prisma ORM 5 |
-| **Authentication (Planned)** | JWT (JSON Web Tokens), bcrypt |
+| **Frontend** | Vercel, Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4 |
+| **Backend** | Render, Node.js, Express.js 5, TypeScript |
+| **Database** | Neon PostgreSQL, Prisma ORM 5 |
+| **Source** | GitHub |
+| **Authentication** | JWT in an httpOnly cookie, bcrypt, role checks |
 
 ---
 
@@ -122,11 +145,11 @@ npx prisma migrate dev
 # Start development server
 npm run dev
 ```
-The backend API will run at `http://localhost:5000` (or configured `PORT`).
+The backend API runs at `http://localhost:5001` when `PORT=5001` in `backend/.env`.
 
 Verify health endpoint:
 ```bash
-curl http://localhost:5000/api/health
+curl http://localhost:5001/api/health
 # Response: {"status":"ok","message":"MediFlow API is running"}
 ```
 
@@ -144,27 +167,41 @@ The frontend web application will run at `http://localhost:3000`.
 
 ---
 
-## 🎯 Planned Modules
+## Deployment
 
-- 🔐 **Authentication & Authorization**: JWT-based login, password hashing with bcrypt, role-based access control (RBAC).
-- 👤 **Patient Management**: Profile management, medical history viewing, prescription access.
-- 👨‍⚕️ **Doctor Portal**: Availability scheduling, patient consultation management, digital prescription writing.
-- 📅 **Appointment Engine**: Slot search, booking workflow, status tracking, double-booking protection.
-- 💊 **Prescription & Records**: Digital prescription issuance and attachment of medical documents.
-- 🛡️ **Admin Dashboard**: System audit logging, user role management, platform activity oversight.
+| Service | Responsibility |
+| --- | --- |
+| Vercel | Frontend hosting |
+| Render | Backend hosting |
+| Neon | PostgreSQL database |
+| GitHub | Source code and deployment triggers |
 
----
+GitHub is the source of truth. Connecting the repository to Vercel and Render makes a push to `main` deploy both apps. Neon is not deployed from Git; Render reads it through `DATABASE_URL`.
 
-## 🗺️ Project Roadmap
+`render.yaml` describes the API service. Its root directory is `backend`. The build generates the Prisma client, compiles TypeScript, and runs `prisma migrate deploy`. Set these environment variables on Render:
 
-- [x] **Milestone 1**: Repository initialization & project structure
-- [x] **Milestone 2**: Backend foundation setup (Express, TS, Nodemon, `/api/health`)
-- [x] **Milestone 3**: PostgreSQL + Prisma database foundation (13 models, migrations, double-booking constraints)
-- [ ] **Milestone 4**: Authentication module (JWT, bcrypt, registration, login endpoints)
-- [ ] **Milestone 5**: Core API endpoints (Patients, Doctors, Availabilities, Appointments)
-- [ ] **Milestone 6**: Medical records & prescription workflows
-- [ ] **Milestone 7**: Admin management & Audit logging API
-- [ ] **Milestone 8**: Frontend UI integration & Role-based dashboards
+| Variable | Value |
+| --- | --- |
+| `DATABASE_URL` | Neon connection string, with `sslmode=require` |
+| `JWT_SECRET` | Long random secret |
+| `CORS_ORIGIN` | The Vercel site origin, with no trailing slash |
+| `NODE_ENV` | `production` |
+
+Production cookies already use `SameSite=None` and `Secure`, which is required because the Vercel site and the Render API are different hosts. Render is one proxy hop, and production defaults `TRUST_PROXY` to `1`.
+
+On Vercel, set the project root directory to `frontend` and set:
+
+| Variable | Value |
+| --- | --- |
+| `NEXT_PUBLIC_API_URL` | `https://<render-service>.onrender.com/api` |
+
+## Modules
+
+- **Authentication**: Registration, login, logout, and `/api/auth/me`, with the JWT kept in an httpOnly cookie.
+- **Patient portal**: Doctor search, slot booking, appointments, records, prescriptions, notifications, and profile.
+- **Doctor portal**: Availability, appointment status, consultations, records, and prescriptions.
+- **Admin portal**: Users, doctors, patients, appointments, and audit logs.
+- **Audit trail**: Core workflows write audit rows that administrators can read.
 
 ---
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { scheduleEffect } from "@/lib/schedule-effect";
+
 import { useEffect, useState, useCallback } from "react";
 import DoctorLayout from "@/components/doctor/DoctorLayout";
 import {
@@ -37,9 +39,9 @@ export default function DoctorNotificationsPage() {
     }
   }, []);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffect(() => {
     loadData();
-  }, [loadData]);
+  }), [loadData]);
 
   const handleMarkRead = async (id: string) => {
     setBusyId(id);
