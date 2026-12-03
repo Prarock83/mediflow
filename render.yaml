@@ -1,6 +1,7 @@
 # Render blueprint for the MediFlow API.
-# Connect this GitHub repository, then set DATABASE_URL to the Neon connection
-# string and CORS_ORIGIN to the Vercel site origin. A push to main redeploys.
+# Connect this GitHub repository, then set DATABASE_URL to the Neon pooled
+# connection, DIRECT_URL to the Neon direct connection, and CORS_ORIGIN to the
+# Vercel site origin. Prisma Migrate uses DIRECT_URL. A push to main redeploys.
 services:
   - type: web
     name: mediflow-api
@@ -16,6 +17,8 @@ services:
       - key: NODE_ENV
         value: production
       - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
         sync: false
       - key: JWT_SECRET
         generateValue: true
