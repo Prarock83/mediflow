@@ -24,12 +24,14 @@ import { checkDatabaseConnection } from "./lib/db";
 import { prisma } from "./lib/prisma";
 import { notFoundHandler } from "./middleware/not-found.middleware";
 import { errorHandler } from "./middleware/error.middleware";
+import { requireSameOrigin } from "./middleware/csrf.middleware";
 
 const app = express();
 const PORT = env.PORT;
 
 app.set("trust proxy", env.TRUST_PROXY);
 app.use(helmet());
+app.use(requireSameOrigin);
 app.use(
   cors({
     origin: (origin, callback) => {

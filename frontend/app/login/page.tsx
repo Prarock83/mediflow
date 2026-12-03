@@ -3,6 +3,7 @@
 import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
+import { safeRolePath } from "@/lib/safe-redirect";
 
 function LoginForm() {
   const [email, setEmail] = useState("");
@@ -12,21 +13,7 @@ function LoginForm() {
   const { login } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const rawNext = searchParams.get("next")
-
-  const getRoleRedirect = (role?: string): string => {
-    if (role === "DOCTOR") {
-      if (rawNext && rawNext.startsWith("/doctor")) return rawNext;
-      return "/doctor/dashboard";
-    }
-    if (role === "ADMIN") {
-      if (rawNext && rawNext.startsWith("/admin")) return rawNext;
-      return "/admin/dashboard";
-    }
-    // PATIENT
-    if (rawNext && !rawNext.startsWith("/doctor")) return rawNext;
-    return "/dashboard";
-  };
+  const rawNext = searchParams.get("next");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,7 +22,7 @@ function LoginForm() {
 
     try {
       const authUser = await login(email, password);
-      router.push(getRoleRedirect(authUser.role));
+      router.push(safeRolePath(authUser.role, rawNext));
     } catch (err: unknown) {
       if (err instanceof Error) {
         setError(err.message);

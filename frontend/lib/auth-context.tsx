@@ -11,8 +11,9 @@ import React, {
   ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
+import { getApiBase } from "@/lib/api-base";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001/api";
+const API_BASE = getApiBase();
 
 export interface AuthUser {
   id: string;

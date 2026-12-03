@@ -1,5 +1,6 @@
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001/api";
+import { getApiBase } from "@/lib/api-base";
+
+const API_BASE_URL = getApiBase();
 
 /**
  * Returns base fetch options for all authenticated API calls.
