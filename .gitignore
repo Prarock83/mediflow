@@ -14,6 +14,12 @@ out/
 # Build files
 dist/
 build/
+coverage/
+*.tsbuildinfo
+
+# Certificates and local deploy metadata
+*.pem
+.vercel/
 
 # Logs
 *.log
